@@ -1,0 +1,69 @@
+# Editors / IDEs
+.vscode/
+.idea/
+*.iml
+*.suo
+*.ntvs*
+*.njsproj
+*.sw?
+
+# OS / system files
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Logs
+*.log
+logs/
+
+# Build outputs
+build/
+dist/
+out/
+target/
+bin/
+obj/
+
+# Caches
+.cache/
+.tmp/
+temp/
+
+# Dart / Flutter
+.dart_tool/
+.packages
+.pub/
+.pub-cache/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Flutter build outputs
+build/
+
+# Android
+.android/
+*.apk
+*.aab
+local.properties
+
+# iOS
+Pods/
+*.xcworkspace
+*.xcuserstate
+DerivedData/
+
+# Environment & Secrets
+.env
+.env.*
+*.key
+*.pem
+*.crt
+secrets/
+
+# Database Dumps
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+

@@ -1,6 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Supabase.initialize(
+    url: 'https://dcqxyjhfghzqxgzdqvip.supabase.co',
+    anonKey: 'sb_publishable_-ASvUJnGF5-6Tz8Uc86XiA_8fZFYYoM',
+  );
+  print("========================${Supabase.instance.client}=======================");
   runApp(const MyApp());
 }
 

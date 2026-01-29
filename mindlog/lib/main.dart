@@ -6,8 +6,16 @@ import 'ui/timeline/widgets/timeline_page.dart';
 import 'ui/capture/widgets/capture_page.dart';
 import 'ui/insights/widgets/insights_page.dart';
 import 'ui/core/ui/bottom_nav.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Supabase.initialize(
+    url: 'https://dcqxyjhfghzqxgzdqvip.supabase.co',
+    anonKey: 'sb_publishable_-ASvUJnGF5-6Tz8Uc86XiA_8fZFYYoM',
+  );
+  
   runApp(const MindLogApp());
 }
 

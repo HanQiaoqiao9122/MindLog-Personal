@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../../data/providers/diary_provider.dart';
 import '../view_models/insights_view_model.dart';
 
 class InsightsPage extends StatefulWidget {
@@ -14,7 +16,20 @@ class _InsightsPageState extends State<InsightsPage> {
   @override
   void initState() {
     super.initState();
-    viewModel = InsightsViewModel();
+    final diaryProvider = context.read<DiaryProvider>();
+    viewModel = InsightsViewModel(diaryProvider);
+    viewModel.addListener(_onViewModelChanged);
+  }
+
+  void _onViewModelChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    viewModel.removeListener(_onViewModelChanged);
+    viewModel.dispose();
+    super.dispose();
   }
 
   @override

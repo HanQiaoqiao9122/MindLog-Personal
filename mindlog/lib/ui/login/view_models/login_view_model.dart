@@ -1,18 +1,36 @@
 import 'package:flutter/material.dart';
-import '../../../data/providers/auth_provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../data/repositories/auth_repository.dart';
 
 class LoginViewModel extends ChangeNotifier {
-  final AuthProvider _authProvider;
+  final IAuthRepository _repository;
+
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
 
+  User? _user;
+  bool _isLoading = false;
   String? _errorMessage;
+
+  LoginViewModel({IAuthRepository? repository})
+    : _repository = repository ?? AuthRepository() {
+    _init();
+  }
+
+  User? get user => _user;
+  bool get isAuthenticated => _user != null;
+  bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
-  bool _isLoading = false;
-  bool get isLoading => _isLoading;
+  void _init() {
+    _user = _repository.currentUser;
+    notifyListeners();
 
-  LoginViewModel(this._authProvider);
+    _repository.authStateChanges.listen((state) {
+      _user = state.session?.user;
+      notifyListeners();
+    });
+  }
 
   Future<void> login(VoidCallback onSuccess) async {
     _isLoading = true;
@@ -20,7 +38,7 @@ class LoginViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _authProvider.signIn(
+      await _repository.signIn(
         emailController.text.trim(),
         passwordController.text.trim(),
       );
@@ -31,6 +49,10 @@ class LoginViewModel extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<void> signOut() async {
+    await _repository.signOut();
   }
 
   @override

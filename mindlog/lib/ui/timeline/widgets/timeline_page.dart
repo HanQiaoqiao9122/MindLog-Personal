@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../../data/providers/diary_provider.dart';
+import '../../../data/repositories/diary_repository.dart';
 import '../view_models/timeline_view_models.dart';
 
 class TimelinePage extends StatefulWidget {
@@ -16,13 +16,13 @@ class _TimelinePageState extends State<TimelinePage> {
   @override
   void initState() {
     super.initState();
-    final diaryProvider = context.read<DiaryProvider>();
-    viewModel = TimelineViewModel(diaryProvider);
+    final diaryRepository = context.read<IDiaryRepository>();
+    viewModel = TimelineViewModel(repository: diaryRepository);
     viewModel.addListener(_onViewModelChanged);
 
     // Fetch entries on start
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      diaryProvider.fetchEntries();
+      viewModel.fetchEntries();
     });
   }
 

@@ -1,30 +1,35 @@
 import 'package:flutter/material.dart';
-import '../../../data/providers/diary_provider.dart';
+import '../../../data/repositories/diary_repository.dart';
 
 class CaptureViewModel extends ChangeNotifier {
-  final DiaryProvider _diaryProvider;
+  final IDiaryRepository _repository;
   final textController = TextEditingController();
 
-  CaptureViewModel(this._diaryProvider) {
-    _diaryProvider.addListener(_onDiaryProviderChanged);
-  }
+  bool _isLoading = false;
+  bool get isLoading => _isLoading;
 
-  void _onDiaryProviderChanged() {
-    notifyListeners();
-  }
-
-  bool get isLoading => _diaryProvider.isLoading;
+  CaptureViewModel({IDiaryRepository? repository})
+    : _repository = repository ?? DiaryRepository();
 
   Future<void> save(VoidCallback onSaved) async {
     if (textController.text.isEmpty) return;
 
-    await _diaryProvider.saveEntry(textController.text);
-    onSaved();
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      await _repository.saveEntry(textController.text);
+      onSaved();
+    } catch (e) {
+      debugPrint('Error saving entry: $e');
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
   }
 
   @override
   void dispose() {
-    _diaryProvider.removeListener(_onDiaryProviderChanged);
     textController.dispose();
     super.dispose();
   }

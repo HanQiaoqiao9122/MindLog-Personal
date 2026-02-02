@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../../data/providers/diary_provider.dart';
+import '../../../data/repositories/diary_repository.dart';
 import '../view_models/capture_view_model.dart';
 
 class CapturePage extends StatefulWidget {
@@ -18,8 +18,8 @@ class _CapturePageState extends State<CapturePage> {
   @override
   void initState() {
     super.initState();
-    final diaryProvider = context.read<DiaryProvider>();
-    viewModel = CaptureViewModel(diaryProvider);
+    final diaryRepository = context.read<IDiaryRepository>();
+    viewModel = CaptureViewModel(repository: diaryRepository);
     viewModel.addListener(_onViewModelChanged);
   }
 

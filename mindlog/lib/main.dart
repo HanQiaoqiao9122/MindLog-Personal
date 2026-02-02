@@ -1,20 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'routing/app_router.dart';
-import 'data/providers/diary_provider.dart';
-import 'data/providers/auth_provider.dart';
+import 'data/repositories/diary_repository.dart';
+import 'data/repositories/auth_repository.dart';
 import 'data/services/supabase_service.dart';
+import 'data/repositories/fake_diary_repository.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await SupabaseService.initialize();
 
+  // Set this to true to use fake data for development/testing
+  const bool useFakeData = true;
+
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => AuthProvider()),
-        ChangeNotifierProvider(create: (_) => DiaryProvider()),
+        Provider<IAuthRepository>(create: (_) => AuthRepository()),
+        Provider<IDiaryRepository>(
+          create: (_) =>
+              useFakeData ? FakeDiaryRepository() : DiaryRepository(),
+        ),
       ],
       child: const MindLogApp(),
     ),
@@ -24,8 +31,6 @@ void main() async {
 class MindLogApp extends StatelessWidget {
   const MindLogApp({super.key});
 
-  // instead of using app_state.dart, we use router
-  // which is clearer and more maintainable
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(

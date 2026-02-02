@@ -1,22 +1,23 @@
 import 'package:flutter/material.dart';
-import '../../../data/providers/diary_provider.dart';
+import '../../../data/repositories/diary_repository.dart';
 
 class InsightsViewModel extends ChangeNotifier {
-  final DiaryProvider _diaryProvider;
+  final IDiaryRepository _repository;
 
-  InsightsViewModel(this._diaryProvider) {
-    _diaryProvider.addListener(_onDiaryProviderChanged);
+  InsightsViewModel({IDiaryRepository? repository})
+    : _repository = repository ?? DiaryRepository() {
+    _repository.entriesNotifier.addListener(_onRepositoryChanged);
   }
 
-  void _onDiaryProviderChanged() {
+  void _onRepositoryChanged() {
     notifyListeners();
   }
 
-  int get totalEntries => _diaryProvider.entries.length;
+  int get totalEntries => _repository.entriesNotifier.value.length;
 
   @override
   void dispose() {
-    _diaryProvider.removeListener(_onDiaryProviderChanged);
+    _repository.entriesNotifier.removeListener(_onRepositoryChanged);
     super.dispose();
   }
 }

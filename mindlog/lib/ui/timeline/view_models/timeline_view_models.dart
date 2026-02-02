@@ -1,23 +1,28 @@
 import 'package:flutter/material.dart';
-import '../../../data/providers/diary_provider.dart';
+import '../../../data/repositories/diary_repository.dart';
 import '../../../data/model/diary_entry.dart';
 
 class TimelineViewModel extends ChangeNotifier {
-  final DiaryProvider _diaryProvider;
+  final IDiaryRepository _repository;
 
-  TimelineViewModel(this._diaryProvider) {
-    _diaryProvider.addListener(_onDiaryProviderChanged);
+  TimelineViewModel({IDiaryRepository? repository})
+    : _repository = repository ?? DiaryRepository() {
+    _repository.entriesNotifier.addListener(_onRepositoryChanged);
   }
 
-  void _onDiaryProviderChanged() {
+  void _onRepositoryChanged() {
     notifyListeners();
   }
 
-  List<DiaryEntry> get entries => _diaryProvider.entries;
+  List<DiaryEntry> get entries => _repository.entriesNotifier.value;
+
+  Future<void> fetchEntries() async {
+    await _repository.fetchEntries();
+  }
 
   @override
   void dispose() {
-    _diaryProvider.removeListener(_onDiaryProviderChanged);
+    _repository.entriesNotifier.removeListener(_onRepositoryChanged);
     super.dispose();
   }
 }

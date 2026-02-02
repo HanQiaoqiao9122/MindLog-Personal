@@ -1,15 +1,11 @@
 import 'package:flutter/material.dart';
-import '../view_models/login_veiw_model.dart';
+import '../view_models/login_view_model.dart';
 
 class LoginForm extends StatelessWidget {
   final LoginViewModel viewModel;
   final VoidCallback onLogin;
 
-  const LoginForm({
-    super.key,
-    required this.viewModel,
-    required this.onLogin,
-  });
+  const LoginForm({super.key, required this.viewModel, required this.onLogin});
 
   @override
   Widget build(BuildContext context) {
@@ -17,17 +13,13 @@ class LoginForm extends StatelessWidget {
       children: [
         TextField(
           controller: viewModel.emailController,
-          decoration: const InputDecoration(
-            labelText: 'Email',
-          ),
+          decoration: const InputDecoration(labelText: 'Email'),
         ),
         const SizedBox(height: 16),
         TextField(
           controller: viewModel.passwordController,
           obscureText: true,
-          decoration: const InputDecoration(
-            labelText: 'Password',
-          ),
+          decoration: const InputDecoration(labelText: 'Password'),
         ),
         const SizedBox(height: 32),
         SizedBox(

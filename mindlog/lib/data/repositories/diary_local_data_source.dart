@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import '../model/diary_entry.dart';
+import '../model/diary_schema.dart';
 
 abstract class IDiaryLocalDataSource {
   Future<List<DiaryEntry>> getEntries();
@@ -27,28 +28,21 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
 
     return await openDatabase(
       path,
-      version: 2, // bump schema version
+      version: 2,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
     );
   }
 
   Future<void> _createDB(Database db, int version) async {
-    await db.execute('''
-      CREATE TABLE diaries (
-        id TEXT PRIMARY KEY,
-        content TEXT NOT NULL,
-        created_at TEXT NOT NULL,
-        structured_data TEXT,
-        is_pending INTEGER NOT NULL DEFAULT 0
-      )
-    ''');
+    await db.execute(DiarySchema.sqliteCreateTable);
   }
 
   Future<void> _upgradeDB(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
+      // v2 added is_pending
       await db.execute(
-        'ALTER TABLE diaries ADD COLUMN is_pending INTEGER NOT NULL DEFAULT 0',
+        'ALTER TABLE ${DiarySchema.table} ADD COLUMN is_pending INTEGER NOT NULL DEFAULT 0',
       );
     }
   }
@@ -66,13 +60,22 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
     if (json['structured_data'] != null) {
       json['structured_data'] = jsonEncode(json['structured_data']);
     }
-    return {...json, 'is_pending': isPending ? 1 : 0};
+    return {
+      'id': json['id'],
+      'content': json['content'],
+      'created_at': json['created_at'],
+      'structured_data': json['structured_data'],
+      'is_pending': isPending ? 1 : 0,
+    };
   }
 
   @override
   Future<List<DiaryEntry>> getEntries() async {
     final db = await database;
-    final result = await db.query('diaries', orderBy: 'created_at DESC');
+    final result = await db.query(
+      DiarySchema.table,
+      orderBy: 'created_at DESC',
+    );
     return result.map(_fromDbRow).toList();
   }
 
@@ -80,7 +83,7 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
   Future<List<DiaryEntry>> getPendingEntries() async {
     final db = await database;
     final result = await db.query(
-      'diaries',
+      DiarySchema.table,
       where: 'is_pending = ?',
       whereArgs: [1],
       orderBy: 'created_at ASC',
@@ -92,7 +95,7 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
   Future<void> saveEntry(DiaryEntry entry, {bool isPending = false}) async {
     final db = await database;
     await db.insert(
-      'diaries',
+      DiarySchema.table,
       _toDbRow(entry, isPending: isPending),
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
@@ -104,7 +107,7 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
     final batch = db.batch();
     for (final e in entries) {
       batch.insert(
-        'diaries',
+        DiarySchema.table,
         _toDbRow(e, isPending: false),
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
@@ -115,12 +118,12 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
   @override
   Future<void> deleteEntryById(String id) async {
     final db = await database;
-    await db.delete('diaries', where: 'id = ?', whereArgs: [id]);
+    await db.delete(DiarySchema.table, where: 'id = ?', whereArgs: [id]);
   }
 
   @override
   Future<void> clearEntries() async {
     final db = await database;
-    await db.delete('diaries');
+    await db.delete(DiarySchema.table);
   }
 }

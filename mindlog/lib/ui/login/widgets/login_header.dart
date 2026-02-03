@@ -15,14 +15,17 @@ class LoginHeader extends StatelessWidget {
         const Text(
           'MindLog',
           style: TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.bold,
+            fontSize: 36,
+            fontFamily: 'sans-serif',
+            fontWeight: FontWeight.w900,
+            letterSpacing: -0.5,
+            color: Color(0xFF0F172C),
           ),
         ),
         const SizedBox(height: 8),
         const Text(
           'Reflect. Understand. Grow.',
-          style: TextStyle(color: Colors.grey),
+          style: TextStyle(color: Color(0xFF0F172C)),
         ),
       ],
     );

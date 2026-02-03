@@ -76,11 +76,15 @@ class LoginForm extends StatelessWidget {
               ),
             ),
             child: viewModel.isLoading
-                ? const CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  )
-                : const Text(
+            ? const CircularProgressIndicator(
+              strokeWidth: 2,
+              color: Colors.white,
+              )
+              : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: const [
+                  Text(
                     'Sign In',
                     style: TextStyle(
                       fontSize: 16,
@@ -88,6 +92,14 @@ class LoginForm extends StatelessWidget {
                       color: Colors.white,
                     ),
                   ),
+                  SizedBox(width: 8),
+                  Icon(
+                    Icons.arrow_forward,
+                    size: 18,
+                    color: Colors.white,
+                  ),
+                ],
+              ),
           ),
         ),
       ],

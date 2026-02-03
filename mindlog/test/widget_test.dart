@@ -1,30 +1,51 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:mindlog/main.dart';
+import 'package:provider/provider.dart';
+import 'package:mindlog/data/repositories/auth_repository.dart';
+import 'package:mindlog/data/repositories/diary_repository.dart';
+import 'package:mindlog/data/model/diary_entry.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class MockAuthRepository implements IAuthRepository {
+  @override
+  Stream<AuthState> get authStateChanges => const Stream.empty();
+  @override
+  User? get currentUser => null;
+  @override
+  Future<AuthResponse> signIn(String email, String password) async =>
+      AuthResponse();
+  @override
+  Future<void> signOut() async {}
+}
+
+class MockDiaryRepository implements IDiaryRepository {
+  final ValueNotifier<List<DiaryEntry>> _notifier = ValueNotifier([]);
+  @override
+  ValueNotifier<List<DiaryEntry>> get entriesNotifier => _notifier;
+  @override
+  Future<List<DiaryEntry>> fetchEntries() async => [];
+  @override
+  Future<DiaryEntry> saveEntry(String content) async =>
+      DiaryEntry(id: '1', content: content, createdAt: DateTime.now());
+  @override
+  Future<void> syncData() async {}
+}
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MindLogApp());
+  testWidgets('App smoke test', (WidgetTester tester) async {
+    // build our app and trigger a frame.
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<IAuthRepository>(create: (_) => MockAuthRepository()),
+          Provider<IDiaryRepository>(create: (_) => MockDiaryRepository()),
+        ],
+        child: const MindLogApp(),
+      ),
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    // basic check to see if it builds without crashing
+    expect(find.byType(MindLogApp), findsOneWidget);
   });
 }

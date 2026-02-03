@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../../data/repositories/diary_repository.dart';
 import '../view_models/capture_view_model.dart';
 
 class CapturePage extends StatefulWidget {
@@ -16,11 +18,18 @@ class _CapturePageState extends State<CapturePage> {
   @override
   void initState() {
     super.initState();
-    viewModel = CaptureViewModel();
+    final diaryRepository = context.read<IDiaryRepository>();
+    viewModel = CaptureViewModel(repository: diaryRepository);
+    viewModel.addListener(_onViewModelChanged);
+  }
+
+  void _onViewModelChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    viewModel.removeListener(_onViewModelChanged);
     viewModel.dispose();
     super.dispose();
   }
@@ -46,8 +55,12 @@ class _CapturePageState extends State<CapturePage> {
               width: double.infinity,
               height: 48,
               child: ElevatedButton(
-                onPressed: () => viewModel.save(widget.onSaved),
-                child: const Text('Save'),
+                onPressed: viewModel.isLoading
+                    ? null
+                    : () => viewModel.save(widget.onSaved),
+                child: viewModel.isLoading
+                    ? const CircularProgressIndicator()
+                    : const Text('Save'),
               ),
             ),
           ],

@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
-import '../view_models/login_veiw_model.dart';
+import 'package:provider/provider.dart';
+import '../../../data/repositories/auth_repository.dart';
+import '../view_models/login_view_model.dart';
 import 'login_form.dart';
 import 'login_header.dart';
 
 class LoginPage extends StatefulWidget {
   final VoidCallback onLoginSuccess;
 
-  const LoginPage({
-    super.key,
-    required this.onLoginSuccess,
-  });
+  const LoginPage({super.key, required this.onLoginSuccess});
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -21,12 +20,23 @@ class _LoginPageState extends State<LoginPage> {
   @override
   void initState() {
     super.initState();
-    viewModel = LoginViewModel();
-    viewModel.addListener(() => setState(() {}));
+    final authRepository = context.read<IAuthRepository>();
+    viewModel = LoginViewModel(repository: authRepository);
+    viewModel.addListener(_onViewModelChanged);
+  }
+
+  void _onViewModelChanged() {
+    if (viewModel.errorMessage != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(viewModel.errorMessage!)));
+    }
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    viewModel.removeListener(_onViewModelChanged);
     viewModel.dispose();
     super.dispose();
   }

@@ -9,23 +9,28 @@ class LoginHeader extends StatelessWidget {
       children: [
         Image.asset(
           'assets/images/login/loginimg.png',
-          height: 160,
+          height: 230,
         ),
         const SizedBox(height: 24),
         const Text(
           'MindLog',
           style: TextStyle(
             fontSize: 36,
-            fontFamily: 'sans-serif',
-            fontWeight: FontWeight.w900,
+            fontFamily: 'GoogleSans',
+            fontWeight: FontWeight.w800,
             letterSpacing: -0.5,
             color: Color(0xFF0F172C),
           ),
         ),
         const SizedBox(height: 8),
         const Text(
-          'Reflect. Understand. Grow.',
-          style: TextStyle(color: Color(0xFF0F172C)),
+          'YOUR AI-POWERED SAFE SPACE.',
+          style: TextStyle(
+            fontSize: 12,
+            color: Color(0xFF64748B),
+            letterSpacing: 0.5,
+            fontWeight: FontWeight.w700,
+            ),
         ),
       ],
     );

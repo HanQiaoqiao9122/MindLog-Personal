@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../routing/app_view.dart';
+import "diary_button.dart";
 
 class BottomNav extends StatelessWidget {
   final AppView currentView;
@@ -17,7 +18,7 @@ class BottomNav extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border(top: BorderSide(color: Colors.grey.shade200)),
+        //border: Border(top: BorderSide(color: Colors.grey.shade200)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -28,11 +29,11 @@ class BottomNav extends StatelessWidget {
             active: currentView == AppView.timeline,
             onTap: () => onTap(AppView.timeline),
           ),
-          FloatingActionButton(
-            elevation: 4,
-            backgroundColor: Colors.blue,
-            onPressed: () => onTap(AppView.capture),
-            child: const Icon(Icons.add),
+          Transform.translate(
+            offset: const Offset(0, -50),
+            child: DiaryButton(
+              onTap: () => onTap(AppView.capture),
+            ),
           ),
           _item(
             icon: Icons.bar_chart,
@@ -56,14 +57,14 @@ class BottomNav extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: active ? Colors.blue : Colors.grey),
+          Icon(icon, color: active ? Color(0xFF155DFC) : Color(0xFF98A8BE)),
           const SizedBox(height: 4),
           Text(
             label,
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.bold,
-              color: active ? Colors.blue : Colors.grey,
+              color: active ? Color(0xFF155DFC) : Color(0xFF98A8BE),
             ),
           ),
         ],

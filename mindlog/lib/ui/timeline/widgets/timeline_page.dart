@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../data/repositories/diary_repository.dart';
 import '../view_models/timeline_view_models.dart';
+import 'timeline_header.dart';
+import 'timeline_entry.dart';
+
+
 
 class TimelinePage extends StatefulWidget {
   const TimelinePage({super.key});
@@ -38,24 +42,30 @@ class _TimelinePageState extends State<TimelinePage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: ListView.separated(
-        padding: const EdgeInsets.all(24),
-        itemCount: viewModel.entries.length,
-        separatorBuilder: (context, index) => const SizedBox(height: 12),
-        itemBuilder: (context, index) {
-          final entry = viewModel.entries[index];
-          return Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.grey.shade100,
-              borderRadius: BorderRadius.circular(16),
+  @override
+Widget build(BuildContext context) {
+  return SafeArea(
+    child: Column(
+      children: [
+        const TimelineHeader(), 
+        Expanded(
+          child: ListView.separated(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+            itemCount: viewModel.entries.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 16),
+            itemBuilder: (context, index) {
+              final entry = viewModel.entries[index];
+              return TimelineEntry(
+                content: entry.content,
+                createdAt: entry.createdAt,
+                //isLast: index == viewModel.entries.length - 1,
+              );
+            },
             ),
-            child: Text(entry.content, style: const TextStyle(fontSize: 16)),
-          );
-        },
-      ),
-    );
-  }
+          ),
+      ],
+    ),
+  );
+}
+
 }

@@ -32,6 +32,7 @@ class AppRouter {
         navigatorKey: _shellNavigatorKey,
         builder: (context, state, child) {
           return Scaffold(
+            backgroundColor: Colors.white,
             body: child,
             bottomNavigationBar: BottomNav(
               currentView: _getCurrentView(state.matchedLocation),

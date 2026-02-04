@@ -1,14 +1,24 @@
 import 'package:flutter/foundation.dart';
+
 import '../model/diary_entry.dart';
 import '../services/network_service.dart';
 import '../services/local_storage_service.dart';
+
 import 'diary_local_data_source.dart';
 import 'diary_remote_data_source.dart';
 
 abstract class IDiaryRepository {
   Future<List<DiaryEntry>> fetchEntries();
-  Future<DiaryEntry> saveEntry(String content);
+
+  Future<DiaryEntry> saveEntry({
+    required String content,
+    String? title,
+    String? emoji,
+    List<String>? tags,
+  });
+
   Future<void> syncData();
+
   ValueNotifier<List<DiaryEntry>> get entriesNotifier;
 }
 
@@ -31,7 +41,9 @@ class DiaryRepository implements IDiaryRepository {
   }) : _remote = remoteDataSource ?? SupabaseDiaryDataSource(),
        _local = localDataSource ?? SqliteDiaryDataSource(),
        _network = networkService ?? NetworkService(),
-       _storage = localStorageService ?? LocalStorageService();
+       _storage = localDataSource == null
+           ? (localStorageService ?? LocalStorageService())
+           : (localStorageService ?? LocalStorageService());
 
   String _localId() => 'local_${DateTime.now().microsecondsSinceEpoch}';
 
@@ -41,18 +53,19 @@ class DiaryRepository implements IDiaryRepository {
 
     // Always show local first (so offline drafts appear immediately)
     var localEntries = await _local.getEntries();
+    _entriesNotifier.value = localEntries;
 
     if (!isConnected) {
-      _entriesNotifier.value = localEntries;
       return localEntries;
     }
 
-    // Online: refresh from remote, but keep pending local drafts
+    // Online: refresh from remote, keep pending local drafts
     try {
       final pending = await _local.getPendingEntries();
       final remoteEntries = await _remote.fetchEntries();
 
-      await _local.clearEntries();
+      // IMPORTANT: do NOT wipe pending
+      await _local.clearNonPendingEntries();
       await _local.saveEntries(remoteEntries);
 
       // re-attach pending drafts that haven't been uploaded yet
@@ -67,13 +80,17 @@ class DiaryRepository implements IDiaryRepository {
       return localEntries;
     } catch (e) {
       debugPrint('fetchEntries remote failed, fallback to local: $e');
-      _entriesNotifier.value = localEntries;
       return localEntries;
     }
   }
 
   @override
-  Future<DiaryEntry> saveEntry(String content) async {
+  Future<DiaryEntry> saveEntry({
+    required String content,
+    String? title,
+    String? emoji,
+    List<String>? tags,
+  }) async {
     final isConnected = await _network.isConnected;
 
     if (!isConnected) {
@@ -81,6 +98,9 @@ class DiaryRepository implements IDiaryRepository {
       final draft = DiaryEntry(
         id: _localId(),
         content: content,
+        title: title,
+        emoji: emoji,
+        tags: tags,
         createdAt: DateTime.now(),
         structuredData: null,
       );
@@ -96,12 +116,21 @@ class DiaryRepository implements IDiaryRepository {
 
     // Online: try remote first
     try {
-      final saved = await _remote.saveEntry(content);
+      final saved = await _remote.saveEntry(
+        content: content,
+        title: title,
+        emoji: emoji,
+        tags: tags,
+      );
+
       await _local.saveEntry(saved, isPending: false);
 
       final list = List<DiaryEntry>.from(_entriesNotifier.value);
       list.insert(0, saved);
       _entriesNotifier.value = list;
+
+      // optional: also try sync pending in background style (still same method)
+      await syncData();
 
       return saved;
     } catch (e) {
@@ -111,9 +140,13 @@ class DiaryRepository implements IDiaryRepository {
       final draft = DiaryEntry(
         id: _localId(),
         content: content,
+        title: title,
+        emoji: emoji,
+        tags: tags,
         createdAt: DateTime.now(),
         structuredData: null,
       );
+
       await _local.saveEntry(draft, isPending: true);
 
       final list = List<DiaryEntry>.from(_entriesNotifier.value);
@@ -134,12 +167,18 @@ class DiaryRepository implements IDiaryRepository {
       final pending = await _local.getPendingEntries();
       for (final draft in pending) {
         try {
-          final remoteSaved = await _remote.saveEntry(draft.content);
+          final remoteSaved = await _remote.saveEntry(
+            content: draft.content,
+            title: draft.title,
+            emoji: draft.emoji,
+            tags: draft.tags,
+          );
 
-          // replace local pending with server record
+          // Replace local pending with server record
           await _local.deleteEntryById(draft.id);
           await _local.saveEntry(remoteSaved, isPending: false);
         } catch (e) {
+          // keep it pending for retry next time
           debugPrint('pending upload failed (kept for retry): $e');
         }
       }
@@ -148,8 +187,9 @@ class DiaryRepository implements IDiaryRepository {
       final stillPending = await _local.getPendingEntries();
       final remoteEntries = await _remote.fetchEntries();
 
-      await _local.clearEntries();
+      await _local.clearNonPendingEntries();
       await _local.saveEntries(remoteEntries);
+
       for (final p in stillPending) {
         await _local.saveEntry(p, isPending: true);
       }

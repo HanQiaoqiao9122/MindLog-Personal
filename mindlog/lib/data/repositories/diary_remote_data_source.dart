@@ -1,13 +1,20 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../model/diary_entry.dart';
+import '../model/diary_schema.dart';
 import '../services/supabase_service.dart';
 
 abstract class IDiaryRemoteDataSource {
   Future<List<DiaryEntry>> fetchEntries();
-  Future<DiaryEntry> saveEntry(String content);
+
+  Future<DiaryEntry> saveEntry({
+    required String content,
+    String? title,
+    String? emoji,
+    List<String>? tags,
+  });
 }
 
-//Remote data source directly uses SupabaseService.
 class SupabaseDiaryDataSource implements IDiaryRemoteDataSource {
   final SupabaseClient _client = SupabaseService.client;
 
@@ -15,42 +22,45 @@ class SupabaseDiaryDataSource implements IDiaryRemoteDataSource {
   Future<List<DiaryEntry>> fetchEntries() async {
     try {
       final response = await _client
-          .from('diaries')
-          .select(
-            'id, user_id, content, structured_data, created_at, updated_at, entry_date',
-          )
+          .from(DiarySchema.table)
+          .select(DiarySchema.supabaseSelect)
           .order('created_at', ascending: false);
 
       return (response as List)
           .map((data) => DiaryEntry.fromJson(data as Map<String, dynamic>))
           .toList();
     } on PostgrestException catch (e) {
-      // Supabase database error (RLS, constraint, etc.)
       throw Exception('Supabase fetchEntries failed: ${e.message}');
-    } catch (e) {
-      throw Exception('fetchEntries unexpected error: $e');
     }
   }
 
   @override
-  Future<DiaryEntry> saveEntry(String content) async {
+  Future<DiaryEntry> saveEntry({
+    required String content,
+    String? title,
+    String? emoji,
+    List<String>? tags,
+  }) async {
     try {
+      // NOTE: do NOT send user_id from client.
+      // We'll set it in DB trigger by auth.uid().
+      final payload = <String, dynamic>{
+        'content': content,
+        if (title != null) 'title': title,
+        if (emoji != null) 'emoji': emoji,
+        if (tags != null) 'tags': tags,
+        // entry_date is also set by trigger (current_date) unless you decide to pass it.
+      };
+
       final response = await _client
-          .from('diaries')
-          .insert({'content': content})
-          .select(
-            'id, user_id, content, structured_data, created_at, updated_at, entry_date',
-          )
+          .from(DiarySchema.table)
+          .insert(payload)
+          .select(DiarySchema.supabaseSelect)
           .single();
 
       return DiaryEntry.fromJson(response as Map<String, dynamic>);
     } on PostgrestException catch (e) {
-      // Here you may hit:
-      // - one-per-day unique violation
-      // - RLS violations
       throw Exception('Supabase saveEntry failed: ${e.message}');
-    } catch (e) {
-      throw Exception('saveEntry unexpected error: $e');
     }
   }
 }

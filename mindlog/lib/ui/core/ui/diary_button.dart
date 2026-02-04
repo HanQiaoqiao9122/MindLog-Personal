@@ -12,7 +12,7 @@ class DiaryButton extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          // 外圈（ring）
+          // ring
           Container(
             width: 72,
             height: 72,
@@ -22,7 +22,7 @@ class DiaryButton extends StatelessWidget {
             ),
           ),
 
-          // 内圈（主按钮）
+          // inside circle
           Container(
             width: 52,
             height: 52,

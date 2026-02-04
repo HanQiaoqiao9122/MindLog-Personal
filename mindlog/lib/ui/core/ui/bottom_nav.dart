@@ -18,7 +18,7 @@ class BottomNav extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border(top: BorderSide(color: Colors.grey.shade200)),
+        //border: Border(top: BorderSide(color: Colors.grey.shade200)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -29,8 +29,11 @@ class BottomNav extends StatelessWidget {
             active: currentView == AppView.timeline,
             onTap: () => onTap(AppView.timeline),
           ),
-          DiaryButton(
-            onTap: () => onTap(AppView.capture),
+          Transform.translate(
+            offset: const Offset(0, -50),
+            child: DiaryButton(
+              onTap: () => onTap(AppView.capture),
+            ),
           ),
           _item(
             icon: Icons.bar_chart,

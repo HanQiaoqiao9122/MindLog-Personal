@@ -57,7 +57,8 @@ Widget build(BuildContext context) {
               final entry = viewModel.entries[index];
               return TimelineEntry(
                 content: entry.content,
-                isLast: index == viewModel.entries.length - 1,
+                createdAt: entry.createdAt,
+                //isLast: index == viewModel.entries.length - 1,
               );
             },
             ),

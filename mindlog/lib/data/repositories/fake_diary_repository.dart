@@ -62,16 +62,25 @@ class FakeDiaryRepository implements IDiaryRepository {
   }
 
   @override
-  Future<DiaryEntry> saveEntry(String content) async {
+  Future<DiaryEntry> saveEntry({
+    required String content,
+    String? title,
+    String? emoji,
+    List<String>? tags,
+  }) async {
     // Simulate slight delay for saving
     await Future.delayed(const Duration(milliseconds: 500));
+
     final newEntry = DiaryEntry(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       content: content,
+      title: title,
+      emoji: emoji,
+      tags: tags,
       createdAt: DateTime.now(),
       structuredData: {
         'mood': 'neutral',
-        'tags': ['new-entry'],
+        'tags': tags ?? ['new-entry'],
       },
     );
 

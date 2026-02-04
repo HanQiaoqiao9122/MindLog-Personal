@@ -1,16 +1,24 @@
 import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
+
 import '../model/diary_entry.dart';
 import '../model/diary_schema.dart';
 
 abstract class IDiaryLocalDataSource {
   Future<List<DiaryEntry>> getEntries();
   Future<List<DiaryEntry>> getPendingEntries();
+
   Future<void> saveEntry(DiaryEntry entry, {bool isPending});
   Future<void> saveEntries(List<DiaryEntry> entries);
+
   Future<void> deleteEntryById(String id);
+
+  /// Danger: clears everything including pending
   Future<void> clearEntries();
+
+  /// Safer: clear only non-pending cache rows, keep offline drafts
+  Future<void> clearNonPendingEntries();
 }
 
 class SqliteDiaryDataSource implements IDiaryLocalDataSource {
@@ -26,9 +34,9 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, filePath);
 
-    return await openDatabase(
+    return openDatabase(
       path,
-      version: 2,
+      version: 3,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
     );
@@ -39,32 +47,79 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
   }
 
   Future<void> _upgradeDB(Database db, int oldVersion, int newVersion) async {
+    // SQLite doesn't support "ADD COLUMN IF NOT EXISTS", so try/catch.
     if (oldVersion < 2) {
-      // v2 added is_pending
-      await db.execute(
-        'ALTER TABLE ${DiarySchema.table} ADD COLUMN is_pending INTEGER NOT NULL DEFAULT 0',
-      );
+      try {
+        await db.execute(
+          'ALTER TABLE ${DiarySchema.table} ADD COLUMN is_pending INTEGER NOT NULL DEFAULT 0',
+        );
+      } catch (_) {}
+    }
+
+    if (oldVersion < 3) {
+      try {
+        await db.execute(
+          'ALTER TABLE ${DiarySchema.table} ADD COLUMN title TEXT',
+        );
+      } catch (_) {}
+
+      try {
+        await db.execute(
+          'ALTER TABLE ${DiarySchema.table} ADD COLUMN emoji TEXT',
+        );
+      } catch (_) {}
+
+      try {
+        await db.execute(
+          'ALTER TABLE ${DiarySchema.table} ADD COLUMN tags TEXT',
+        );
+      } catch (_) {}
+
+      try {
+        await db.execute(
+          'ALTER TABLE ${DiarySchema.table} ADD COLUMN is_pending INTEGER NOT NULL DEFAULT 0',
+        );
+      } catch (_) {}
     }
   }
 
   DiaryEntry _fromDbRow(Map<String, Object?> row) {
-    final Map<String, dynamic> json = Map<String, dynamic>.from(row);
-    if (json['structured_data'] != null) {
-      json['structured_data'] = jsonDecode(json['structured_data'] as String);
+    final json = <String, dynamic>{}..addAll(row);
+
+    // structured_data stored as TEXT(JSON)
+    final sd = json['structured_data'];
+    if (sd is String && sd.isNotEmpty) {
+      json['structured_data'] = jsonDecode(sd);
     }
+
+    // tags stored as TEXT(JSON array)
+    final t = json['tags'];
+    if (t is String && t.isNotEmpty) {
+      json['tags'] = (jsonDecode(t) as List).map((e) => e.toString()).toList();
+    }
+
     return DiaryEntry.fromJson(json);
   }
 
   Map<String, Object?> _toDbRow(DiaryEntry entry, {required bool isPending}) {
     final json = entry.toJson();
-    if (json['structured_data'] != null) {
-      json['structured_data'] = jsonEncode(json['structured_data']);
-    }
+
+    // Encode structured_data to TEXT
+    final sd = json['structured_data'];
+    final structuredDataStr = (sd == null) ? null : jsonEncode(sd);
+
+    // Encode tags(List<String>) to TEXT
+    final tags = json['tags'];
+    final tagsStr = (tags == null) ? null : jsonEncode(tags);
+
     return {
       'id': json['id'],
       'content': json['content'],
-      'created_at': json['created_at'],
-      'structured_data': json['structured_data'],
+      'title': json['title'],
+      'emoji': json['emoji'],
+      'tags': tagsStr,
+      'created_at': json['created_at'], // ISO string
+      'structured_data': structuredDataStr,
       'is_pending': isPending ? 1 : 0,
     };
   }
@@ -125,5 +180,11 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
   Future<void> clearEntries() async {
     final db = await database;
     await db.delete(DiarySchema.table);
+  }
+
+  @override
+  Future<void> clearNonPendingEntries() async {
+    final db = await database;
+    await db.delete(DiarySchema.table, where: 'is_pending = ?', whereArgs: [0]);
   }
 }

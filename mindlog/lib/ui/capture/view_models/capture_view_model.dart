@@ -18,7 +18,7 @@ class CaptureViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _repository.saveEntry(textController.text);
+      await _repository.saveEntry(content: textController.text);
       onSaved();
     } catch (e) {
       debugPrint('Error saving entry: $e');

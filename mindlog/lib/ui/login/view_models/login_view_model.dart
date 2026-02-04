@@ -24,6 +24,7 @@ class LoginViewModel extends ChangeNotifier {
 
   void _init() {
     _user = _repository.currentUser;
+    _loadLastLoginEmail();
     notifyListeners();
 
     _repository.authStateChanges.listen((state) {
@@ -32,17 +33,32 @@ class LoginViewModel extends ChangeNotifier {
     });
   }
 
+  Future<void> _loadLastLoginEmail() async {
+  try {
+    final lastEmail = await _repository.getLastLoginEmail();
+    if (lastEmail != null && lastEmail.trim().isNotEmpty) {
+      emailController.text = lastEmail;
+      // password remain empty
+      notifyListeners();
+    }
+  } catch (_) {
+    // Ignore errors silently
+  }
+}
+
   Future<void> login(VoidCallback onSuccess) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
-      await _repository.signIn(
-        emailController.text.trim(),
-        passwordController.text.trim(),
-      );
+      final email = emailController.text.trim();
+      final password = passwordController.text.trim();
+
+      await _repository.signIn(email, password);
+      await _repository.saveLastLoginEmail(email);
       onSuccess();
+
     } catch (e) {
       _errorMessage = e.toString();
     } finally {

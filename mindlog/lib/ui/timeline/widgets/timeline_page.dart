@@ -7,6 +7,7 @@ import 'timeline_entry.dart';
 
 
 
+
 class TimelinePage extends StatefulWidget {
   const TimelinePage({super.key});
 
@@ -16,7 +17,7 @@ class TimelinePage extends StatefulWidget {
 
 class _TimelinePageState extends State<TimelinePage> {
   late final TimelineViewModel viewModel;
-
+  bool _isSearching = false;
   @override
   void initState() {
     super.initState();
@@ -42,30 +43,62 @@ class _TimelinePageState extends State<TimelinePage> {
   }
 
   @override
-  @override
-Widget build(BuildContext context) {
-  return SafeArea(
-    child: Column(
-      children: [
-        const TimelineHeader(), 
-        Expanded(
-          child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-            itemCount: viewModel.entries.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 16),
-            itemBuilder: (context, index) {
-              final entry = viewModel.entries[index];
-              return TimelineEntry(
-                content: entry.content,
-                createdAt: entry.createdAt,
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Column(
+        children: [
+          TimelineHeader(
+            isSearching: _isSearching,
+            onSearchTap: () {
+              setState(() => _isSearching = true);
+              },
+              onCancelSearch: () {
+                setState(() => _isSearching = false);
+                viewModel.clearSearch();
+                },
+                onSearchChanged: viewModel.updateSearchQuery,
+                onCalendarTap: _openDatePicker,
+                ),
+
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+              itemCount: viewModel.entries.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 16),
+              itemBuilder: (context, index) {
+                final entry = viewModel.entries[index];
+                return TimelineEntry(
+                  title: entry.title ?? '',
+                  content: entry.content,
+                  createdAt: entry.createdAt,
                 //isLast: index == viewModel.entries.length - 1,
-              );
-            },
+                );
+              },
             ),
           ),
-      ],
-    ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openDatePicker() async {
+  final now = DateTime.now();
+
+  final selected = await showDatePicker(
+    context: context,
+    initialDate: now,
+    firstDate: DateTime(now.year - 5),
+    lastDate: DateTime(now.year + 1),
   );
+
+  if (selected != null) {
+    viewModel.setSelectedDate(selected);
+  }
 }
 
+
+  
 }
+
+
+

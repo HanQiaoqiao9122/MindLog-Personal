@@ -4,6 +4,7 @@ import '../../../data/repositories/diary_repository.dart';
 import '../view_models/timeline_view_models.dart';
 import 'timeline_header.dart';
 import 'timeline_entry.dart';
+import 'timeline_search_sheet.dart';
 
 
 
@@ -16,7 +17,7 @@ class TimelinePage extends StatefulWidget {
 
 class _TimelinePageState extends State<TimelinePage> {
   late final TimelineViewModel viewModel;
-
+  bool _isSearching = false;
   @override
   void initState() {
     super.initState();
@@ -42,31 +43,60 @@ class _TimelinePageState extends State<TimelinePage> {
   }
 
   @override
-  @override
-Widget build(BuildContext context) {
-  return SafeArea(
-    child: Column(
-      children: [
-        const TimelineHeader(), 
-        Expanded(
-          child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-            itemCount: viewModel.entries.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 16),
-            itemBuilder: (context, index) {
-              final entry = viewModel.entries[index];
-              return TimelineEntry(
-                title: entry.title ?? '',
-                content: entry.content,
-                createdAt: entry.createdAt,
-                //isLast: index == viewModel.entries.length - 1,
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Column(
+        children: [
+          TimelineHeader(
+            isSearching: _isSearching,
+            onSearchTap: () {
+              setState(() {
+                _isSearching = true;
+                }
               );
             },
+            onCancelSearch: () {
+              setState(() {
+                _isSearching = false;
+                }
+              );
+                viewModel.clearSearch();
+              },
+                onSearchChanged: viewModel.updateSearchQuery,
+          ),
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+              itemCount: viewModel.entries.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 16),
+              itemBuilder: (context, index) {
+                final entry = viewModel.entries[index];
+                return TimelineEntry(
+                  title: entry.title ?? '',
+                  content: entry.content,
+                  createdAt: entry.createdAt,
+                //isLast: index == viewModel.entries.length - 1,
+                );
+              },
             ),
           ),
-      ],
-    ),
+        ],
+      ),
+    );
+  }
+
+  void _openSearch() {
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) {
+      return TimelineSearchSheet(viewModel: viewModel,);
+    },
   );
 }
 
 }
+
+
+

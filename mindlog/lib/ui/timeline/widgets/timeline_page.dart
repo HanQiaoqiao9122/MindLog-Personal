@@ -4,7 +4,7 @@ import '../../../data/repositories/diary_repository.dart';
 import '../view_models/timeline_view_models.dart';
 import 'timeline_header.dart';
 import 'timeline_entry.dart';
-import 'timeline_search_sheet.dart';
+
 
 
 
@@ -50,20 +50,16 @@ class _TimelinePageState extends State<TimelinePage> {
           TimelineHeader(
             isSearching: _isSearching,
             onSearchTap: () {
-              setState(() {
-                _isSearching = true;
-                }
-              );
-            },
-            onCancelSearch: () {
-              setState(() {
-                _isSearching = false;
-                }
-              );
-                viewModel.clearSearch();
+              setState(() => _isSearching = true);
               },
+              onCancelSearch: () {
+                setState(() => _isSearching = false);
+                viewModel.clearSearch();
+                },
                 onSearchChanged: viewModel.updateSearchQuery,
-          ),
+                onCalendarTap: _openDatePicker,
+                ),
+
           Expanded(
             child: ListView.separated(
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
@@ -85,17 +81,23 @@ class _TimelinePageState extends State<TimelinePage> {
     );
   }
 
-  void _openSearch() {
-  showModalBottomSheet(
+  Future<void> _openDatePicker() async {
+  final now = DateTime.now();
+
+  final selected = await showDatePicker(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (_) {
-      return TimelineSearchSheet(viewModel: viewModel,);
-    },
+    initialDate: now,
+    firstDate: DateTime(now.year - 5),
+    lastDate: DateTime(now.year + 1),
   );
+
+  if (selected != null) {
+    viewModel.setSelectedDate(selected);
+  }
 }
 
+
+  
 }
 
 

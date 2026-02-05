@@ -5,6 +5,7 @@ class TimelineHeader extends StatelessWidget {
   final VoidCallback onSearchTap;
   final VoidCallback onCancelSearch;
   final ValueChanged<String> onSearchChanged;
+  final VoidCallback onCalendarTap;
 
   const TimelineHeader({
     super.key,
@@ -12,6 +13,7 @@ class TimelineHeader extends StatelessWidget {
     required this.onSearchTap,
     required this.onCancelSearch,
     required this.onSearchChanged,
+    required this.onCalendarTap,
   });
 
   @override
@@ -27,6 +29,7 @@ class TimelineHeader extends StatelessWidget {
               )
             : _NormalHeader(
                 onSearchTap: onSearchTap,
+                onCalendarTap: onCalendarTap,
               ),
       ),
     );
@@ -36,8 +39,11 @@ class TimelineHeader extends StatelessWidget {
 
 class _NormalHeader extends StatelessWidget {
   final VoidCallback onSearchTap;
+  final VoidCallback onCalendarTap;
 
-  const _NormalHeader({required this.onSearchTap});
+  const _NormalHeader({
+    required this.onSearchTap,
+    required this.onCalendarTap,});
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +79,7 @@ class _NormalHeader extends StatelessWidget {
 
         _HeaderIconButton(
           icon: Icons.calendar_today_outlined,
-          onTap: () {},
+          onTap: onCalendarTap,
         ),
       ],
     );

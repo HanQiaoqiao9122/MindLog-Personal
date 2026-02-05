@@ -1,20 +1,20 @@
 console.log("GEN_ENTRY_VERSION = v2026-02-04-01");
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
-const corsHeaders = {
+const corsHeaders = {//allowed for cross-origin requests
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-type ReqBody = {
+type ReqBody = {//input type
   entry_id: string;     // diaries.id
   raw_text: string;     // diaries.content
   recent_context?: string;
 };
 
-type StructuredEntry = {
+type StructuredEntry = {//output type
   title: string;
   daily_summary: string;
   key_moments: string[];
@@ -28,13 +28,13 @@ function json(data: unknown, status = 200) {
   });
 }
 
-function mustEnv(name: string) {
+function mustEnv(name: string) {//securely get env variable
   const v = Deno.env.get(name);
   if (!v) throw new Error(`Missing env: ${name}`);
   return v;
 }
 
-async function getUserIdFromJwt(jwt: string): Promise<string> {
+async function getUserIdFromJwt(jwt: string): Promise<string> {//authenticate user
   const supabaseUrl = mustEnv("SUPABASE_URL");
   const anonKey = mustEnv("SUPABASE_ANON_KEY");
 
@@ -82,7 +82,7 @@ Rules:
       },
     ],
     response_format: { type: "json_object" },
-    temperature: 0.4,
+    temperature: 0.4,//creativity level
   };
 
   const r = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -157,12 +157,16 @@ async function updateDiaryRow(params: {
   return rows?.[0] ?? null;
 }
 
+//Serve Handler
 serve(async (req) => {
+  // 1:Handle CORS request
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
+    // 2:Authenticate
     const authHeader = req.headers.get("Authorization") || "";
+    //3:Parse and validate input
     const match = authHeader.match(/^Bearer\s+(.+)$/i);
     if (!match) return json({ error: "Missing Bearer token" }, 401);
     const jwt = match[1];
@@ -172,19 +176,20 @@ serve(async (req) => {
       return json({ error: "entry_id and raw_text are required" }, 400);
     }
 
-    const userId = await getUserIdFromJwt(jwt);
+    const userId = await getUserIdFromJwt(jwt);//get user id from jwt
 
-    const structured = await generateWithOpenAI({
+    const structured = await generateWithOpenAI({//generate structured data from raw text
       raw_text: body.raw_text,
       recent_context: body.recent_context,
     });
 
-    const updatedRow = await updateDiaryRow({
+    const updatedRow = await updateDiaryRow({//save the structured data back to the database
       entryId: body.entry_id,
       userId,
       structured,
     });
 
+    // 4:Return success
     return json({ ok: true, entry_id: body.entry_id, structured, updated: updatedRow });
   } catch (e) {
     return json({ ok: false, error: (e as Error).message ?? "Unknown error" }, 500);

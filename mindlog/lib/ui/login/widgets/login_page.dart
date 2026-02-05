@@ -44,13 +44,14 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Color(0xFFFFFFFF),
+      backgroundColor: const Color(0xFFFFFFFF),
+      resizeToAvoidBottomInset: true, // 默认就是 true，写清楚更直观
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              
               const LoginHeader(),
               const SizedBox(height: 40),
               LoginForm(
@@ -59,7 +60,7 @@ class _LoginPageState extends State<LoginPage> {
                   viewModel.login(widget.onLoginSuccess);
                 },
               ),
-              const Spacer(),
+              const SizedBox(height: 40), // ❗替代 Spacer
             ],
           ),
         ),

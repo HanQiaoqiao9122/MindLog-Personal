@@ -60,7 +60,7 @@ class TimelineEntry extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                /// 顶部：日期 + 标题 + emoji
+                /// header：date + title + emoji
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -71,7 +71,7 @@ class TimelineEntry extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // 标题（暂时占位）
+                          // title
                           const Text(
                             'Diary Title',
                             style: TextStyle(
@@ -91,7 +91,7 @@ class TimelineEntry extends StatelessWidget {
                       ),
                     ),
 
-                    // emoji 占位
+                    // emoji
                     Container(
                       width: 36,
                       height: 36,
@@ -106,7 +106,7 @@ class TimelineEntry extends StatelessWidget {
 
                 const SizedBox(height: 12),
 
-                /// 内容（最多两行）
+                /// content
                 Text(
                   content,
                   maxLines: 2,
@@ -116,7 +116,7 @@ class TimelineEntry extends StatelessWidget {
 
                 const SizedBox(height: 12),
 
-                /// 图片（占位）
+                /// picture
                 Row(
                   children: List.generate(3, (index) {
                     return Container(

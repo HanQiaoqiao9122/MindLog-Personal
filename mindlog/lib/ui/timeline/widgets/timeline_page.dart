@@ -56,6 +56,7 @@ Widget build(BuildContext context) {
             itemBuilder: (context, index) {
               final entry = viewModel.entries[index];
               return TimelineEntry(
+                title: entry.title ?? '',
                 content: entry.content,
                 createdAt: entry.createdAt,
                 //isLast: index == viewModel.entries.length - 1,

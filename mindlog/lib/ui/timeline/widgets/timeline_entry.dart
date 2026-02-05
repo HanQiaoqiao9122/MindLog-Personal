@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 
 class TimelineEntry extends StatelessWidget {
   final String content;
+  final String title;
   //final bool isLast;
   final DateTime createdAt;
 
   const TimelineEntry({
     super.key,
+    required this.title,
     required this.content,
     required this.createdAt,
     //required this.isLast,
@@ -72,8 +74,8 @@ class TimelineEntry extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // title
-                          const Text(
-                            'Diary Title',
+                          Text(
+                            title,
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,

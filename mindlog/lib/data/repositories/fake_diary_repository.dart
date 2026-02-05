@@ -13,6 +13,7 @@ class FakeDiaryRepository implements IDiaryRepository {
     _entriesNotifier.value = [
       DiaryEntry(
         id: '1',
+        title: 'Amazing day day day day day dayday day day day day day',
         content:
             'Today was an amazing day! I managed to complete the first draft of the Pitch Deck.',
         createdAt: DateTime.now().subtract(const Duration(hours: 3)),
@@ -23,6 +24,7 @@ class FakeDiaryRepository implements IDiaryRepository {
       ),
       DiaryEntry(
         id: '2',
+        title: 'Tired after commute',
         content:
             'Feeling a bit tired after the long commute, but happy with the progress on the coding task.',
         createdAt: DateTime.now().subtract(const Duration(days: 1, hours: 2)),
@@ -33,6 +35,7 @@ class FakeDiaryRepository implements IDiaryRepository {
       ),
       DiaryEntry(
         id: '3',
+        title: 'Good weather',
         content:
             'The weather is perfect for a walk. I should take more breaks like this.',
         createdAt: DateTime.now().subtract(const Duration(days: 2, hours: 5)),
@@ -43,6 +46,7 @@ class FakeDiaryRepository implements IDiaryRepository {
       ),
       DiaryEntry(
         id: '4',
+        title: 'A learning day',
         content:
             'Exploring some new Flutter animations. It is quite fun to see things move smoothly!',
         createdAt: DateTime.now().subtract(const Duration(days: 3, hours: 1)),

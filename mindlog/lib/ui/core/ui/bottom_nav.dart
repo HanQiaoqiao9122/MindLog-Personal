@@ -15,12 +15,11 @@ class BottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-  height: 96, // 给足高度
+  height: 96, 
   child: Stack(
-    clipBehavior: Clip.none, // ⭐ 关键
+    clipBehavior: Clip.none,
     alignment: Alignment.bottomCenter,
     children: [
-      // 底部栏
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
         decoration: BoxDecoration(
@@ -35,7 +34,7 @@ class BottomNav extends StatelessWidget {
               active: currentView == AppView.timeline,
               onTap: () => onTap(AppView.timeline),
             ),
-            const SizedBox(width: 72), // 给中间按钮让位
+            const SizedBox(width: 72), 
             _item(
               icon: Icons.bar_chart,
               label: 'Insights',
@@ -46,7 +45,7 @@ class BottomNav extends StatelessWidget {
         ),
       ),
 
-      // 中间 DiaryButton（真正悬浮）
+      
       Positioned(
         bottom: 36,
         child: DiaryButton(

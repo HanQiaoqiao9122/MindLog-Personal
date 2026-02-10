@@ -45,7 +45,7 @@ class _LoginPageState extends State<LoginPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFFFFFFF),
-      resizeToAvoidBottomInset: true, // 默认就是 true，写清楚更直观
+      resizeToAvoidBottomInset: true, 
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -60,7 +60,7 @@ class _LoginPageState extends State<LoginPage> {
                   viewModel.login(widget.onLoginSuccess);
                 },
               ),
-              const SizedBox(height: 40), // ❗替代 Spacer
+              const SizedBox(height: 40), 
             ],
           ),
         ),

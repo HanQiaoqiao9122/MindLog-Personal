@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import '../model/diary_entry.dart';
 import 'diary_repository.dart';
 
+
 class FakeDiaryRepository implements IDiaryRepository {
   final ValueNotifier<List<DiaryEntry>> _entriesNotifier = ValueNotifier([]);
 
@@ -16,6 +17,7 @@ class FakeDiaryRepository implements IDiaryRepository {
         title: 'Amazing day day day day day dayday day day day day day',
         content:
             'Today was an amazing day! I managed to complete the first draft of the Pitch Deck.',
+        //emoji: '😴',
         createdAt: DateTime.now().subtract(const Duration(hours: 3)),
         structuredData: {
           'mood': 'excited',
@@ -27,6 +29,7 @@ class FakeDiaryRepository implements IDiaryRepository {
         title: 'Tired after commute',
         content:
             'Feeling a bit tired after the long commute, but happy with the progress on the coding task.',
+        emoji: '😌',
         createdAt: DateTime.now().subtract(const Duration(days: 1, hours: 2)),
         structuredData: {
           'mood': 'tired',
@@ -38,6 +41,7 @@ class FakeDiaryRepository implements IDiaryRepository {
         title: 'Good weather',
         content:
             'The weather is perfect for a walk. I should take more breaks like this.',
+        emoji: '😄',
         createdAt: DateTime.now().subtract(const Duration(days: 2, hours: 5)),
         structuredData: {
           'mood': 'peaceful',
@@ -49,6 +53,7 @@ class FakeDiaryRepository implements IDiaryRepository {
         title: 'A learning day',
         content:
             'Exploring some new Flutter animations. It is quite fun to see things move smoothly!',
+        emoji: '🤓',
         createdAt: DateTime.now().subtract(const Duration(days: 3, hours: 1)),
         structuredData: {
           'mood': 'curious',

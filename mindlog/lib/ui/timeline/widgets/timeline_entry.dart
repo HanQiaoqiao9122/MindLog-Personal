@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 class TimelineEntry extends StatelessWidget {
   final String content;
   final String title;
+  final String emoji;
   //final bool isLast;
   final DateTime createdAt;
 
@@ -10,6 +11,7 @@ class TimelineEntry extends StatelessWidget {
     super.key,
     required this.title,
     required this.content,
+    required this.emoji,
     required this.createdAt,
     //required this.isLast,
   });
@@ -20,30 +22,34 @@ class TimelineEntry extends StatelessWidget {
     final month = _monthString(createdAt.month);
     final time = TimeOfDay.fromDateTime(createdAt).format(context);
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+    return IntrinsicHeight(
+      child: 
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
         // ===== Timeline indicator =====
-        SizedBox(
-          width: 24,
-          child: Column(
-            children: [
+          SizedBox(
+            width: 24,
+            child: Column(
+              children: [
+                const SizedBox(height: 30),
               // Dot
               Container(
                 width: 10,
                 height: 10,
                 decoration: const BoxDecoration(
-                  color: Color(0xFF3B82F6),
+                  color: Color(0xFF2B7FFF),
                   shape: BoxShape.circle,
                 ),
               ),
 
               // Line
-              Container(
+              Expanded(
+                child: Container(
                 width: 2,
-                height: 120,
-                margin: const EdgeInsets.only(top: 4),
-                color: const Color(0xFFE5E7EB),
+                margin: const EdgeInsets.only(top: 4,bottom: 4),
+                color: const Color(0xFFF1F5F9),
+                ),
               ),
             ],
           ),
@@ -54,10 +60,19 @@ class TimelineEntry extends StatelessWidget {
         // ===== Right card =====
         Expanded(
           child: Container(
+            margin: const EdgeInsets.all(16),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFFE5E7EB)),
+              boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04), 
+                blurRadius: 12, 
+                offset: const Offset(0, 4), 
+              ),
+              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -93,15 +108,23 @@ class TimelineEntry extends StatelessWidget {
                       ),
                     ),
 
+                    
+
                     // emoji
                     Container(
+                      margin: const EdgeInsets.all(1),
                       width: 36,
                       height: 36,
+                      alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: Colors.orange.shade50,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.emoji_emotions_outlined),
+                      child: Text(
+                        emoji,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 20),
+                      ),
                     ),
                   ],
                 ),
@@ -142,6 +165,7 @@ class TimelineEntry extends StatelessWidget {
           ),
         ),
       ],
+    ),
     );
   }
 

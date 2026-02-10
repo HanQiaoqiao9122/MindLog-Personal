@@ -4,6 +4,7 @@ import '../ui/login/widgets/login_page.dart';
 import '../ui/timeline/widgets/timeline_page.dart';
 import '../ui/capture/widgets/capture_page.dart';
 import '../ui/insights/widgets/insights_page.dart';
+import '../ui/profile/widgets/profile_page.dart';
 import '../ui/core/ui/bottom_nav.dart';
 import 'app_view.dart';
 
@@ -28,6 +29,13 @@ class AppRouter {
         builder: (context, state) =>
             CapturePage(onSaved: () => context.go('/timeline')),
       ),
+      GoRoute(
+        path: '/profile',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => ProfilePage(
+        onBack: () => context.pop(),
+        ),
+      ),
       ShellRoute(
         navigatorKey: _shellNavigatorKey,
         builder: (context, state, child) {
@@ -49,6 +57,9 @@ class AppRouter {
                     break;
                   case AppView.login:
                     context.go('/login');
+                    break;
+                  case AppView.profile:
+                    context.push('/profile');
                     break;
                 }
               },
@@ -73,6 +84,7 @@ class AppRouter {
     if (location == '/timeline') return AppView.timeline;
     if (location == '/insights') return AppView.insights;
     if (location == '/capture') return AppView.capture;
+    if (location.startsWith('/profile')) return AppView.profile;
     return AppView.login;
   }
 }

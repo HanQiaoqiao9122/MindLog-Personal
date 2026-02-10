@@ -6,6 +6,7 @@ class TimelineHeader extends StatelessWidget {
   final VoidCallback onCancelSearch;
   final ValueChanged<String> onSearchChanged;
   final VoidCallback onCalendarTap;
+  final VoidCallback onProfileTap;
 
   const TimelineHeader({
     super.key,
@@ -14,6 +15,7 @@ class TimelineHeader extends StatelessWidget {
     required this.onCancelSearch,
     required this.onSearchChanged,
     required this.onCalendarTap,
+    required this.onProfileTap,
   });
 
   @override
@@ -30,6 +32,7 @@ class TimelineHeader extends StatelessWidget {
             : _NormalHeader(
                 onSearchTap: onSearchTap,
                 onCalendarTap: onCalendarTap,
+                onProfileTap: onProfileTap,
               ),
       ),
     );
@@ -40,10 +43,13 @@ class TimelineHeader extends StatelessWidget {
 class _NormalHeader extends StatelessWidget {
   final VoidCallback onSearchTap;
   final VoidCallback onCalendarTap;
+  final VoidCallback onProfileTap;
 
   const _NormalHeader({
     required this.onSearchTap,
-    required this.onCalendarTap,});
+    required this.onCalendarTap,
+    required this.onProfileTap,
+    });
 
   @override
   Widget build(BuildContext context) {
@@ -51,11 +57,11 @@ class _NormalHeader extends StatelessWidget {
       key: const ValueKey('normal'),
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        _HeaderIconButton(
-          icon: Icons.search,
-          onTap: onSearchTap,
+        _PersonalProfile(
+          icon: Icons.account_circle_outlined,
+          onTap: onProfileTap,
         ),
-
+        
         Row(
           children: [
             const Text(
@@ -70,17 +76,28 @@ class _NormalHeader extends StatelessWidget {
               width: 6,
               height: 6,
               decoration: const BoxDecoration(
-                color: Color(0xFF3B82F6),
+                color: Color(0xFF2B7FFF),
                 shape: BoxShape.circle,
               ),
             ),
           ],
         ),
+        Row(
+          children:[
+            _HeaderIconButton(
+              icon: Icons.search,
+              onTap: onSearchTap,
+            ),
 
-        _HeaderIconButton(
-          icon: Icons.calendar_today_outlined,
-          onTap: onCalendarTap,
-        ),
+            const SizedBox(width: 6),
+            _HeaderIconButton(
+              icon: Icons.calendar_today_outlined,
+              onTap: onCalendarTap,
+            ),
+          ]
+        )
+
+        
       ],
     );
   }
@@ -141,6 +158,37 @@ class _HeaderIconButton extends StatelessWidget {
   final VoidCallback onTap;
 
   const _HeaderIconButton({
+    required this.icon,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 40,
+        height: 40,
+        decoration: const BoxDecoration(
+          color: Color(0xFFF1F5F9), // slate-100
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          icon,
+          size: 20,
+          color: Colors.black87,
+        ),
+      ),
+    );
+  }
+}
+
+
+class _PersonalProfile extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+
+  const _PersonalProfile({
     required this.icon,
     required this.onTap,
   });

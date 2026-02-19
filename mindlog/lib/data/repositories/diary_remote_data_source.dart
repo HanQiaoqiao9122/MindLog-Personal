@@ -1,22 +1,86 @@
+// lib/data/repositories/diary_remote_data_source.dart
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../model/diary_entry.dart';
 import '../model/diary_schema.dart';
 import '../services/supabase_service.dart';
+import '../model/diary_image.dart';
 
 abstract class IDiaryRemoteDataSource {
   Future<List<DiaryEntry>> fetchEntries();
 
-  Future<DiaryEntry> saveEntry({
+  Future<DiaryEntry> saveOfflineDraft({
+    required DateTime entryDate,
     required String content,
-    String? title,
-    String? emoji,
+    required String emoji,
+    List<String>? tags,
+    Map<String, dynamic>? structuredData,
+  });
+
+  Future<DiaryEntry> upsertWithAI({
+    required DateTime entryDate,
+    required String content,
+    required String emoji,
+    // NOTE: Tag plan B: tags passed here are only used on INSERT; on UPDATE AI won't overwrite tags.
+    List<String>? tags,
+    Map<String, dynamic>? structuredData,
+    required String title,
+    required Map<String, dynamic> usedPreference,
+    required String generatedBody,
+    Map<String, dynamic>? structuredPatch,
+  });
+
+  /// Save user edits to AI draft (title/generatedBody) WITHOUT consuming an AI count.
+  Future<DiaryEntry> updateReviewEntry({
+    required DateTime entryDate,
+    required String title,
+    required String generatedBody,
+    Map<String, dynamic>? structuredPatch,
+  });
+
+  Future<DiaryEntry> finalizeEntry({
+    required DateTime entryDate,
+    required String title,
+    required String finalBody,
+  });
+
+  /// Tag plan B: user-only update tags
+  Future<DiaryEntry> updateTags({
+    required DateTime entryDate,
     List<String>? tags,
   });
+
+  /// Images table operations (DB enforces max 3 per diary)
+  Future<DiaryImage> insertDiaryImage({
+    required String diaryId,
+    required String storagePath,
+  });
+
+  Future<List<DiaryImage>> fetchDiaryImages({required String diaryId});
+
+  Future<void> deleteDiaryImage({required String imageId});
 }
 
 class SupabaseDiaryDataSource implements IDiaryRemoteDataSource {
   final SupabaseClient _client = SupabaseService.client;
+
+  String _dateOnly(DateTime d) {
+    final yyyy = d.year.toString().padLeft(4, '0');
+    final mm = d.month.toString().padLeft(2, '0');
+    final dd = d.day.toString().padLeft(2, '0');
+    return '$yyyy-$mm-$dd';
+  }
+
+  Map<String, dynamic> _asMap(dynamic data) {
+    if (data is Map<String, dynamic>) return data;
+    if (data is Map) return data.cast<String, dynamic>();
+    if (data is List && data.isNotEmpty) {
+      final first = data.first;
+      if (first is Map<String, dynamic>) return first;
+      if (first is Map) return first.cast<String, dynamic>();
+    }
+    throw Exception('Unexpected RPC response type: ${data.runtimeType}');
+  }
 
   @override
   Future<List<DiaryEntry>> fetchEntries() async {
@@ -24,10 +88,11 @@ class SupabaseDiaryDataSource implements IDiaryRemoteDataSource {
       final response = await _client
           .from(DiarySchema.table)
           .select(DiarySchema.supabaseSelect)
-          .order('created_at', ascending: false);
+          .order('entry_date', ascending: false)
+          .order('updated_at', ascending: false);
 
       return (response as List)
-          .map((data) => DiaryEntry.fromJson(data as Map<String, dynamic>))
+          .map((e) => DiaryEntry.fromJson(e as Map<String, dynamic>))
           .toList();
     } on PostgrestException catch (e) {
       throw Exception('Supabase fetchEntries failed: ${e.message}');
@@ -35,32 +100,174 @@ class SupabaseDiaryDataSource implements IDiaryRemoteDataSource {
   }
 
   @override
-  Future<DiaryEntry> saveEntry({
+  Future<DiaryEntry> saveOfflineDraft({
+    required DateTime entryDate,
     required String content,
-    String? title,
-    String? emoji,
+    required String emoji,
+    List<String>? tags,
+    Map<String, dynamic>? structuredData,
+  }) async {
+    try {
+      final res = await _client.rpc(
+        'save_offline_draft',
+        params: {
+          'p_entry_date': _dateOnly(entryDate),
+          'p_content': content,
+          'p_emoji': emoji,
+          'p_tags': tags,
+          'p_structured_data': structuredData,
+        },
+      );
+
+      final row = _asMap(res);
+      return DiaryEntry.fromJson(row);
+    } on PostgrestException catch (e) {
+      throw Exception('RPC save_offline_draft failed: ${e.message}');
+    }
+  }
+
+  @override
+  Future<DiaryEntry> upsertWithAI({
+    required DateTime entryDate,
+    required String content,
+    required String emoji,
+    List<String>? tags,
+    Map<String, dynamic>? structuredData,
+    required String title,
+    required Map<String, dynamic> usedPreference,
+    required String generatedBody,
+    Map<String, dynamic>? structuredPatch,
+  }) async {
+    try {
+      final res = await _client.rpc(
+        'upsert_with_ai',
+        params: {
+          'p_entry_date': _dateOnly(entryDate),
+          'p_content': content,
+          'p_emoji': emoji,
+          'p_tags': tags,
+          'p_structured_data': structuredData,
+          'p_title': title,
+          'p_used_preference': usedPreference,
+          'p_generated_body': generatedBody,
+          'p_structured_patch': structuredPatch,
+        },
+      );
+
+      final row = _asMap(res);
+      return DiaryEntry.fromJson(row);
+    } on PostgrestException catch (e) {
+      throw Exception('RPC upsert_with_ai failed: ${e.message}');
+    }
+  }
+
+  @override
+  Future<DiaryEntry> updateReviewEntry({
+    required DateTime entryDate,
+    required String title,
+    required String generatedBody,
+    Map<String, dynamic>? structuredPatch,
+  }) async {
+    try {
+      final res = await _client.rpc(
+        'update_review_entry',
+        params: {
+          'p_entry_date': _dateOnly(entryDate),
+          'p_title': title,
+          'p_generated_body': generatedBody,
+          'p_structured_patch': structuredPatch,
+        },
+      );
+
+      final row = _asMap(res);
+      return DiaryEntry.fromJson(row);
+    } on PostgrestException catch (e) {
+      throw Exception('RPC update_review_entry failed: ${e.message}');
+    }
+  }
+
+  @override
+  Future<DiaryEntry> finalizeEntry({
+    required DateTime entryDate,
+    required String title,
+    required String finalBody,
+  }) async {
+    try {
+      final res = await _client.rpc(
+        'finalize_entry',
+        params: {
+          'p_entry_date': _dateOnly(entryDate),
+          'p_title': title,
+          'p_final_body': finalBody,
+        },
+      );
+
+      final row = _asMap(res);
+      return DiaryEntry.fromJson(row);
+    } on PostgrestException catch (e) {
+      throw Exception('RPC finalize_entry failed: ${e.message}');
+    }
+  }
+
+  @override
+  Future<DiaryEntry> updateTags({
+    required DateTime entryDate,
     List<String>? tags,
   }) async {
     try {
-      // NOTE: do NOT send user_id from client.
-      // We'll set it in DB trigger by auth.uid().
-      final payload = <String, dynamic>{
-        'content': content,
-        if (title != null) 'title': title,
-        if (emoji != null) 'emoji': emoji,
-        if (tags != null) 'tags': tags,
-        // entry_date is also set by trigger (current_date) unless you decide to pass it.
-      };
+      final res = await _client.rpc(
+        'update_tags',
+        params: {'p_entry_date': _dateOnly(entryDate), 'p_tags': tags},
+      );
 
-      final response = await _client
-          .from(DiarySchema.table)
-          .insert(payload)
-          .select(DiarySchema.supabaseSelect)
+      final row = _asMap(res);
+      return DiaryEntry.fromJson(row);
+    } on PostgrestException catch (e) {
+      throw Exception('RPC update_tags failed: ${e.message}');
+    }
+  }
+
+  @override
+  Future<DiaryImage> insertDiaryImage({
+    required String diaryId,
+    required String storagePath,
+  }) async {
+    try {
+      final res = await _client
+          .from('diary_images')
+          .insert({'diary_id': diaryId, 'storage_path': storagePath})
+          .select('id,user_id,diary_id,storage_path,created_at')
           .single();
 
-      return DiaryEntry.fromJson(response as Map<String, dynamic>);
+      return DiaryImage.fromJson(res);
     } on PostgrestException catch (e) {
-      throw Exception('Supabase saveEntry failed: ${e.message}');
+      throw Exception('Insert diary image failed: ${e.message}');
+    }
+  }
+
+  @override
+  Future<List<DiaryImage>> fetchDiaryImages({required String diaryId}) async {
+    try {
+      final res = await _client
+          .from('diary_images')
+          .select('id,user_id,diary_id,storage_path,created_at')
+          .eq('diary_id', diaryId)
+          .order('created_at', ascending: true);
+
+      return (res as List)
+          .map((e) => DiaryImage.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } on PostgrestException catch (e) {
+      throw Exception('Fetch diary images failed: ${e.message}');
+    }
+  }
+
+  @override
+  Future<void> deleteDiaryImage({required String imageId}) async {
+    try {
+      await _client.from('diary_images').delete().eq('id', imageId);
+    } on PostgrestException catch (e) {
+      throw Exception('Delete diary image failed: ${e.message}');
     }
   }
 }

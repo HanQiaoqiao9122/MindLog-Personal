@@ -117,7 +117,7 @@ class TimelineEntry extends StatelessWidget {
                       height: 36,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: Colors.orange.shade50,
+                        color: Color(0xFFFAFCFE),
                         shape: BoxShape.circle,
                       ),
                       child: Text(

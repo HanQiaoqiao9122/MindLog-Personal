@@ -29,7 +29,7 @@ class AppRouter {
         builder: (context, state) =>
             CapturePage(
               onSaved: () => context.go('/timeline'),
-              onCancel: () => context.go('/timeline'),
+              onCancel: () => context.pop(),
             ),
       ),
       GoRoute(

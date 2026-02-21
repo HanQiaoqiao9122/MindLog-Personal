@@ -27,7 +27,10 @@ class AppRouter {
         path: '/capture',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) =>
-            CapturePage(onSaved: () => context.go('/timeline')),
+            CapturePage(
+              onSaved: () => context.go('/timeline'),
+              onCancel: () => context.go('/timeline'),
+            ),
       ),
       GoRoute(
         path: '/profile',

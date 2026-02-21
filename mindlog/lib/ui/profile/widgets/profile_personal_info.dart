@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../view_models/profile_view_model.dart';
+import 'profile_section.dart';
 
 class PersonalInfoSection extends StatelessWidget {
   final ProfileViewModel vm;
@@ -7,7 +8,8 @@ class PersonalInfoSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _card(
+    return ProfileSection(
+      //title: 'Personal Info',
       child: Column(
         children: [
           Stack(
@@ -15,54 +17,41 @@ class PersonalInfoSection extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 48,
-                backgroundColor: Colors.blue.shade100,
-                child: const Icon(Icons.person,
-                    size: 48, color: Colors.blue),
+                backgroundColor: const Color(0xFFDBEAFE),
+                child: const Icon(
+                  Icons.person,
+                  size: 48,
+                  color: Color(0xFF2563EB),
+                ),
               ),
               Container(
-                width: 28,
-                height: 28,
+                width: 30,
+                height: 30,
                 decoration: const BoxDecoration(
                   color: Color(0xFF2563EB),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.camera_alt,
-                    size: 14, color: Colors.white),
-              )
+                child: const Icon(
+                  Icons.camera_alt,
+                  size: 16,
+                  color: Colors.white,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 24),
 
-          _label("NICKNAME"),
+          _label('NICKNAME'),
           const SizedBox(height: 8),
-          _input(vm.nicknameController),
+          _input(controller: vm.nicknameController),
 
           const SizedBox(height: 16),
 
-          _label("EMAIL (READ ONLY)"),
+          _label('EMAIL (READ ONLY)'),
           const SizedBox(height: 8),
-          _input(null, hint: vm.email, readOnly: true),
+          _input(hint: vm.email, readOnly: true),
         ],
       ),
-    );
-  }
-
-  Widget _card({required Widget child}) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.04), 
-                blurRadius: 12, 
-                offset: const Offset(0, 4), 
-              ),
-              ],
-      ),
-      child: child,
     );
   }
 
@@ -73,28 +62,40 @@ class PersonalInfoSection extends StatelessWidget {
         text,
         style: const TextStyle(
           fontSize: 12,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 1.2,
+          fontWeight: FontWeight.w900,
           color: Color(0xFF94A3B8),
+          letterSpacing: 1.2,
         ),
       ),
     );
   }
 
-  Widget _input(TextEditingController? controller,
-      {String? hint, bool readOnly = false}) {
-    return TextField(
-      controller: controller,
-      readOnly: readOnly,
-      decoration: InputDecoration(
-        hintText: hint,
-        filled: true,
-        fillColor: const Color(0xFFF1F5F9),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
-        ),
+ Widget _input({
+  TextEditingController? controller,
+  String? hint,
+  bool readOnly = false,
+}) {
+  return TextField(
+    controller: controller,
+    readOnly: readOnly,
+    style: TextStyle(
+      color: readOnly ? const Color(0xFF90A1B9) : const Color(0xFF1E293B),
+      fontWeight: FontWeight.w600,
+    ),
+    decoration: InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(
+        color: readOnly ? const Color(0xFF90A1B9) : const Color(0xFF94A3B8),
+        fontWeight: FontWeight.w600,
       ),
-    );
-  }
+      filled: true,
+      fillColor: const Color(0xFFF1F5F9),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide.none,
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    ),
+  );
+}
 }

@@ -19,8 +19,7 @@ class ProfilePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (_) => ProfileViewModel(
-        nickname: 'yxiang2002',
-        email: 'yxiang2002@gmail.com',
+        authRepository: context.read<IAuthRepository>(),
       ),
       child: _ProfileView(onBack: onBack),
     );
@@ -65,11 +64,11 @@ class _ProfileView extends StatelessWidget {
             const SizedBox(height: 28),
 
             /// AI JOURNAL PREFERENCES
-            AIPreferencesSection(vm: vm),
+            AIPreferenceSection(vm: vm),
             const SizedBox(height: 28),
 
             /// INSIGHTS SETTINGS
-            InsightsSection(vm: vm),
+            InsightsSettingsSection(vm: vm),
             const SizedBox(height: 40),
 
             /// LOG OUT BUTTON

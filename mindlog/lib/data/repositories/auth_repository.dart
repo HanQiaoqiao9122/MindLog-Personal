@@ -9,6 +9,12 @@ abstract class IAuthRepository {
   Stream<AuthState> get authStateChanges;
   Future<String?> getLastLoginEmail();
   Future<void> saveLastLoginEmail(String email);
+
+  Future<void> updatePassword({
+  required String email,
+  required String currentPassword,
+  required String newPassword,
+});
 }
 
 class AuthRepository implements IAuthRepository {
@@ -49,6 +55,24 @@ class AuthRepository implements IAuthRepository {
   @override
   Future<String?> getLastLoginEmail() {
     return _localStorage.getLastLoginEmail();
+  }
+
+  @override
+  Future<void> updatePassword({
+    required String email,
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+  // 1) re-auth
+    await _client.auth.signInWithPassword(
+      email: email,
+      password: currentPassword,
+    );
+
+  // 2) update password
+    await _client.auth.updateUser(
+      UserAttributes(password: newPassword),
+    );
   }
 
 }

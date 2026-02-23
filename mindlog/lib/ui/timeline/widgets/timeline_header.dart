@@ -5,7 +5,13 @@ class TimelineHeader extends StatelessWidget {
   final VoidCallback onSearchTap;
   final VoidCallback onCancelSearch;
   final ValueChanged<String> onSearchChanged;
+
   final VoidCallback onCalendarTap;
+
+
+  final VoidCallback onClearCalendar;
+  final bool hasDateFilter;
+
   final VoidCallback onProfileTap;
 
   const TimelineHeader({
@@ -15,6 +21,8 @@ class TimelineHeader extends StatelessWidget {
     required this.onCancelSearch,
     required this.onSearchChanged,
     required this.onCalendarTap,
+    required this.onClearCalendar,
+    required this.hasDateFilter,
     required this.onProfileTap,
   });
 
@@ -32,6 +40,8 @@ class TimelineHeader extends StatelessWidget {
             : _NormalHeader(
                 onSearchTap: onSearchTap,
                 onCalendarTap: onCalendarTap,
+                onClearCalendar: onClearCalendar,
+                hasDateFilter: hasDateFilter,
                 onProfileTap: onProfileTap,
               ),
       ),
@@ -39,17 +49,22 @@ class TimelineHeader extends StatelessWidget {
   }
 }
 
-
 class _NormalHeader extends StatelessWidget {
   final VoidCallback onSearchTap;
   final VoidCallback onCalendarTap;
+
+  final VoidCallback onClearCalendar;
+  final bool hasDateFilter;
+
   final VoidCallback onProfileTap;
 
   const _NormalHeader({
     required this.onSearchTap,
     required this.onCalendarTap,
+    required this.onClearCalendar,
+    required this.hasDateFilter,
     required this.onProfileTap,
-    });
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +76,6 @@ class _NormalHeader extends StatelessWidget {
           icon: Icons.account_circle_outlined,
           onTap: onProfileTap,
         ),
-        
         Row(
           children: [
             const Text(
@@ -83,26 +97,32 @@ class _NormalHeader extends StatelessWidget {
           ],
         ),
         Row(
-          children:[
+          children: [
             _HeaderIconButton(
               icon: Icons.search,
               onTap: onSearchTap,
             ),
-
             const SizedBox(width: 6),
+
             _HeaderIconButton(
               icon: Icons.calendar_today_outlined,
               onTap: onCalendarTap,
             ),
-          ]
-        )
 
-        
+            
+            if (hasDateFilter) ...[
+              const SizedBox(width: 6),
+              _HeaderIconButton(
+                icon: Icons.close,
+                onTap: onClearCalendar,
+              ),
+            ],
+          ],
+        )
       ],
     );
   }
 }
-
 
 class _SearchHeader extends StatelessWidget {
   final ValueChanged<String> onChanged;
@@ -170,7 +190,7 @@ class _HeaderIconButton extends StatelessWidget {
         width: 40,
         height: 40,
         decoration: const BoxDecoration(
-          color: Color(0xFFF1F5F9), // slate-100
+          color: Color(0xFFF1F5F9),
           shape: BoxShape.circle,
         ),
         child: Icon(
@@ -182,7 +202,6 @@ class _HeaderIconButton extends StatelessWidget {
     );
   }
 }
-
 
 class _PersonalProfile extends StatelessWidget {
   final IconData icon;
@@ -201,7 +220,7 @@ class _PersonalProfile extends StatelessWidget {
         width: 40,
         height: 40,
         decoration: const BoxDecoration(
-          color: Color(0xFFF1F5F9), // slate-100
+          color: Color(0xFFF1F5F9),
           shape: BoxShape.circle,
         ),
         child: Icon(
@@ -213,4 +232,3 @@ class _PersonalProfile extends StatelessWidget {
     );
   }
 }
-

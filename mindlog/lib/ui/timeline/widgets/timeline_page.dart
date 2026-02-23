@@ -7,14 +7,9 @@ import '../view_models/timeline_view_models.dart';
 import 'timeline_header.dart';
 import 'timeline_entry.dart';
 
-
-
-
-
 class TimelinePage extends StatefulWidget {
-  const TimelinePage({
-    super.key,
-    });
+  const TimelinePage({super.key});
+
   @override
   State<TimelinePage> createState() => _TimelinePageState();
 }
@@ -22,6 +17,7 @@ class TimelinePage extends StatefulWidget {
 class _TimelinePageState extends State<TimelinePage> {
   late final TimelineViewModel viewModel;
   bool _isSearching = false;
+
   @override
   void initState() {
     super.initState();
@@ -29,7 +25,6 @@ class _TimelinePageState extends State<TimelinePage> {
     viewModel = TimelineViewModel(repository: diaryRepository);
     viewModel.addListener(_onViewModelChanged);
 
-    // Fetch entries on start
     WidgetsBinding.instance.addPostFrameCallback((_) {
       viewModel.fetchEntries();
     });
@@ -53,15 +48,24 @@ class _TimelinePageState extends State<TimelinePage> {
         children: [
           TimelineHeader(
             isSearching: _isSearching,
+
+            
             onSearchTap: () {
               setState(() => _isSearching = true);
-              },
+            },
             onCancelSearch: () {
               setState(() => _isSearching = false);
               viewModel.clearSearch();
-              },
+            },
             onSearchChanged: viewModel.updateSearchQuery,
-            onCalendarTap: _openDatePicker,
+
+            
+            onCalendarTap: _openDateRangePicker,
+
+            
+            onClearCalendar: viewModel.clearSelectedRange,
+            hasDateFilter: viewModel.selectedRange != null,
+
             onProfileTap: () => context.push("/profile"),
           ),
 
@@ -75,9 +79,8 @@ class _TimelinePageState extends State<TimelinePage> {
                 return TimelineEntry(
                   title: entry.title ?? '',
                   content: entry.content,
-                  emoji:entry.emoji ?? '',
+                  emoji: entry.emoji ?? '',
                   createdAt: entry.createdAt,
-                //isLast: index == viewModel.entries.length - 1,
                 );
               },
             ),
@@ -87,24 +90,22 @@ class _TimelinePageState extends State<TimelinePage> {
     );
   }
 
-  Future<void> _openDatePicker() async {
-  final now = DateTime.now();
+  Future<void> _openDateRangePicker() async {
+    final now = DateTime.now();
 
-  final selected = await showDatePicker(
-    context: context,
-    initialDate: now,
-    firstDate: DateTime(now.year - 5),
-    lastDate: DateTime(now.year + 1),
-  );
+    final selected = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(now.year - 5),
+      lastDate: DateTime(now.year + 1),
+      initialDateRange: viewModel.selectedRange ??
+          DateTimeRange(
+            start: now.subtract(const Duration(days: 7)),
+            end: now,
+          ),
+    );
 
-  if (selected != null) {
-    viewModel.setSelectedDate(selected);
+    if (selected != null) {
+      viewModel.setSelectedRange(selected);
+    }
   }
 }
-
-
-  
-}
-
-
-

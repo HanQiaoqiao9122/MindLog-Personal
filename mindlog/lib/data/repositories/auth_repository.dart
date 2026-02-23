@@ -19,6 +19,11 @@ abstract class IAuthRepository {
 
   /// Update auth password.
   Future<UserResponse> changePassword(String newPassword);
+  Future<void> updatePassword({
+  required String email,
+  required String currentPassword,
+  required String newPassword,
+});
 }
 
 class AuthRepository implements IAuthRepository {
@@ -100,4 +105,23 @@ class AuthRepository implements IAuthRepository {
       throw Exception('Change password failed: ${e.message}');
     }
   }
+
+  @override
+  Future<void> updatePassword({
+    required String email,
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+  // 1) re-auth
+    await _client.auth.signInWithPassword(
+      email: email,
+      password: currentPassword,
+    );
+
+  // 2) update password
+    await _client.auth.updateUser(
+      UserAttributes(password: newPassword),
+    );
+  }
+
 }

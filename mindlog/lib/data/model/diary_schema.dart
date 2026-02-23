@@ -1,34 +1,59 @@
+// lib/data/model/diary_schema.dart
 class DiarySchema {
   static const table = 'diaries';
 
-  /// canonical field list (single source of truth)
-  /// Keep aligned with Supabase SQL table columns.
+  /// Supabase columns (single source of truth)
   static const fields = <String>[
     'id',
     'user_id',
+    'entry_date',
+    'origin',
+    'status',
     'content',
-    'title',
     'emoji',
     'tags',
+    'title',
+    'generated_body',
+    'final_body',
+    'used_preference',
     'structured_data',
+    'ai_count',
     'created_at',
     'updated_at',
-    'entry_date',
   ];
 
   /// Supabase select string
   static String get supabaseSelect => fields.join(',');
 
   /// SQLite columns (local cache + offline drafts)
-  /// Local-only field: is_pending
+  /// Local-only: is_pending (offline not yet pushed OR online waiting for AI)
   static const sqliteColumns = <String, String>{
     'id': 'TEXT PRIMARY KEY',
+
+    // add user_id for forward compatibility (can be null locally)
+    'user_id': 'TEXT',
+
+    // single-row-per-day logic & syncing
+    'entry_date': 'TEXT NOT NULL', // store as 'YYYY-MM-DD'
+    'origin': 'TEXT NOT NULL DEFAULT \'offline\'',
+    'status': 'TEXT NOT NULL DEFAULT \'raw_draft\'',
+
+    // user input
     'content': 'TEXT NOT NULL',
-    'title': 'TEXT',
-    'emoji': 'TEXT',
+    'emoji': 'TEXT NOT NULL',
     'tags': 'TEXT', // JSON array string
+    // AI fields
+    'title': 'TEXT',
+    'generated_body': 'TEXT',
+    'final_body': 'TEXT',
+    'used_preference': 'TEXT', // JSON string
+    'structured_data': 'TEXT', // JSON string
+    'ai_count': 'INTEGER NOT NULL DEFAULT 0',
+
+    // timestamps
     'created_at': 'TEXT NOT NULL', // ISO string
-    'structured_data': 'TEXT', // JSON object string
+    'updated_at': 'TEXT', // ISO string
+    // local-only
     'is_pending': 'INTEGER NOT NULL DEFAULT 0',
   };
 

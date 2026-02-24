@@ -107,10 +107,11 @@ class _TimelinePageState extends State<TimelinePage> {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: const ColorScheme.light(
-              primary: Color(0xFF2B7FFF),
-              onPrimary: Colors.white,
-              onSurface: Colors.black,
+              primary: Color(0xFF2B7FFF),      // 选中日期 & 顶部条颜色
+              onPrimary: Colors.white,         // 顶部文字颜色
+              onSurface: Colors.black,       // 普通文字颜色
             ),
+            //dialogBackgroundColor: Colors.white,
           ),
           child: child!,
         );

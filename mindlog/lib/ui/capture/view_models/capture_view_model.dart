@@ -15,9 +15,9 @@ class CaptureViewModel extends ChangeNotifier {
   List<String> get selectedTags => List.unmodifiable(_selectedTags);
 
   final List<String> recommendedTags = const [
-  '#DailyMoments',
-  '#LifeNotes',
-  '#ExamPrepDiary',
+    '#DailyMoments',
+    '#LifeNotes',
+    '#ExamPrepDiary',
   ];
   bool isTagSelected(String tag) => _selectedTags.contains(tag);
 
@@ -93,6 +93,8 @@ class CaptureViewModel extends ChangeNotifier {
     await runAI();
   }
 
+  /// ✅ 按你的要求：用 updateReviewEntry() 保存（不消耗 AI 次数）
+  /// ⚠️ updateReviewEntry 需要网络；无网时会抛错，所以这里做了兜底：改存 saveOfflineDraft
   Future<void> saveAndFinish(VoidCallback onSaved) async {
     final raw = reflectionController.text.trim();
     if (raw.isEmpty) return;
@@ -100,21 +102,65 @@ class CaptureViewModel extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
 
-    try {
-      final contentToSave = [
-        raw,
-        if (_mood != null) '\n\nMood: $_mood',
-        if (_aiSummary.isNotEmpty) '\n\nAI Summary:\n$_aiSummary',
-      ].join();
+    final entryDate = DateTime.now();
+    final title = _buildTitle(raw, entryDate);
 
-      await _repository.saveEntry(content: contentToSave);
+    final generatedBody = [
+      raw,
+      if (_mood != null) '\n\nMood: $_mood',
+      if (_aiSummary.isNotEmpty) '\n\nAI Summary:\n$_aiSummary',
+    ].join();
+
+    try {
+      // 1) 先按你说的：用 updateReviewEntry 保存
+      await _repository.updateReviewEntry(
+        entryDate: entryDate,
+        title: title,
+        generatedBody: generatedBody,
+        structuredPatch: {
+          if (_mood != null) 'mood': _mood,
+          if (_aiSummary.isNotEmpty) 'aiSummary': _aiSummary,
+        },
+      );
+
+      // 2) tags 永远由用户控制：单独 updateTags（符合你们交接规则）
+      //    如果你现在还没想在这里更新 tags，可以注释掉这一段
+      await _repository.updateTags(entryDate: entryDate, tags: _selectedTags);
+
       onSaved();
     } catch (e) {
-      debugPrint('Error saving entry: $e');
+      debugPrint('updateReviewEntry failed, fallback to offline draft: $e');
+
+      // 兜底：没网或其它错误，至少把内容存本地，避免丢失
+      try {
+        await _repository.saveOfflineDraft(
+          entryDate: entryDate,
+          content: generatedBody,
+          emoji: '', // 你现在 emoji 字段没做映射，先留空
+          tags: _selectedTags,
+          structuredData: {
+            if (_mood != null) 'mood': _mood,
+            if (_aiSummary.isNotEmpty) 'aiSummary': _aiSummary,
+          },
+        );
+        onSaved();
+      } catch (e2) {
+        debugPrint('Fallback saveOfflineDraft failed: $e2');
+      }
     } finally {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  String _buildTitle(String raw, DateTime date) {
+    final firstLine = raw.split('\n').first.trim();
+    if (firstLine.isNotEmpty) return firstLine;
+
+    final y = date.year.toString().padLeft(4, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
   }
 
   String _polish(String raw, String? mood) {
@@ -136,14 +182,10 @@ class CaptureViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ✅ 如果你还想保留“第一次选图就覆盖”的行为，也可以留着
-  // 但一般不需要了，可以让它直接调用 pickMoreImages
   Future<void> pickImages() async {
-    // 等同于继续追加
     await pickMoreImages();
   }
 
-  // ✅ 删除某一张
   void removeImageAt(int index) {
     if (index < 0 || index >= _selectedImages.length) return;
     _selectedImages.removeAt(index);
@@ -151,13 +193,13 @@ class CaptureViewModel extends ChangeNotifier {
   }
 
   void toggleTag(String tag) {
-  if (_selectedTags.contains(tag)) {
-    _selectedTags.remove(tag);
-  } else {
-    _selectedTags.add(tag);
+    if (_selectedTags.contains(tag)) {
+      _selectedTags.remove(tag);
+    } else {
+      _selectedTags.add(tag);
+    }
+    notifyListeners();
   }
-  notifyListeners();
-}
 
   void removeTag(String tag) {
     _selectedTags.remove(tag);
@@ -182,6 +224,4 @@ class CaptureViewModel extends ChangeNotifier {
     tagInputController.dispose();
     super.dispose();
   }
-
-  
 }

@@ -6,27 +6,34 @@ class TimelineViewModel extends ChangeNotifier {
   final IDiaryRepository _repository;
 
   String _searchQuery = '';
-
-
   DateTimeRange? _selectedRange;
+
+
+  List<DiaryEntry> _allEntries = [];
 
   TimelineViewModel({IDiaryRepository? repository})
       : _repository = repository ?? DiaryRepository() {
+
     _repository.entriesNotifier.addListener(_onRepositoryChanged);
+
+
+    _allEntries = _repository.entriesNotifier.value;
   }
 
   void _onRepositoryChanged() {
+
+    _allEntries = _repository.entriesNotifier.value;
     notifyListeners();
   }
 
   // ===== getter =====
   DateTimeRange? get selectedRange => _selectedRange;
 
+
   List<DiaryEntry> get entries {
-    final allEntries = _repository.entriesNotifier.value;
     final q = _searchQuery.trim().toLowerCase();
 
-    return allEntries.where((entry) {
+    return _allEntries.where((entry) {
       final matchesQuery = q.isEmpty ||
           (entry.title?.toLowerCase().contains(q) == true) ||
           entry.content.toLowerCase().contains(q);
@@ -62,7 +69,9 @@ class TimelineViewModel extends ChangeNotifier {
 
   // ===== Data =====
   Future<void> fetchEntries() async {
-    await _repository.fetchEntries();
+    final list = await _repository.fetchEntries();
+    _allEntries = list;
+    notifyListeners();
   }
 
   // ===== Helpers =====

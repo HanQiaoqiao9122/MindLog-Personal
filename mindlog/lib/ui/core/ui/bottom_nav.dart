@@ -14,36 +14,47 @@ class BottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        //border: Border(top: BorderSide(color: Colors.grey.shade200)),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          _item(
-            icon: Icons.history,
-            label: 'Timeline',
-            active: currentView == AppView.timeline,
-            onTap: () => onTap(AppView.timeline),
-          ),
-          Transform.translate(
-            offset: const Offset(0, -50),
-            child: DiaryButton(
-              onTap: () => onTap(AppView.capture),
+    return SizedBox(
+  height: 96, 
+  child: Stack(
+    clipBehavior: Clip.none,
+    alignment: Alignment.bottomCenter,
+    children: [
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _item(
+              icon: Icons.history,
+              label: 'Timeline',
+              active: currentView == AppView.timeline,
+              onTap: () => onTap(AppView.timeline),
             ),
-          ),
-          _item(
-            icon: Icons.bar_chart,
-            label: 'Insights',
-            active: currentView == AppView.insights,
-            onTap: () => onTap(AppView.insights),
-          ),
-        ],
+            const SizedBox(width: 72), 
+            _item(
+              icon: Icons.bar_chart,
+              label: 'Insights',
+              active: currentView == AppView.insights,
+              onTap: () => onTap(AppView.insights),
+            ),
+          ],
+        ),
       ),
-    );
+
+      
+      Positioned(
+        bottom: 36,
+        child: DiaryButton(
+          onTap: () => onTap(AppView.capture),
+        ),
+      ),
+    ],
+  ),
+);
   }
 
   Widget _item({

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../data/repositories/diary_repository.dart';
 import '../view_models/timeline_view_models.dart';
+
 import 'timeline_header.dart';
 import 'timeline_entry.dart';
-
-
 
 class TimelinePage extends StatefulWidget {
   const TimelinePage({super.key});
@@ -16,6 +16,7 @@ class TimelinePage extends StatefulWidget {
 
 class _TimelinePageState extends State<TimelinePage> {
   late final TimelineViewModel viewModel;
+  bool _isSearching = false;
 
   @override
   void initState() {
@@ -24,7 +25,6 @@ class _TimelinePageState extends State<TimelinePage> {
     viewModel = TimelineViewModel(repository: diaryRepository);
     viewModel.addListener(_onViewModelChanged);
 
-    // Fetch entries on start
     WidgetsBinding.instance.addPostFrameCallback((_) {
       viewModel.fetchEntries();
     });
@@ -42,30 +42,70 @@ class _TimelinePageState extends State<TimelinePage> {
   }
 
   @override
-  @override
-Widget build(BuildContext context) {
-  return SafeArea(
-    child: Column(
-      children: [
-        const TimelineHeader(), 
-        Expanded(
-          child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-            itemCount: viewModel.entries.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 16),
-            itemBuilder: (context, index) {
-              final entry = viewModel.entries[index];
-              return TimelineEntry(
-                content: entry.content,
-                createdAt: entry.createdAt,
-                //isLast: index == viewModel.entries.length - 1,
-              );
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Column(
+        children: [
+          TimelineHeader(
+            isSearching: _isSearching,
+
+            
+            onSearchTap: () {
+              setState(() => _isSearching = true);
             },
+            onCancelSearch: () {
+              setState(() => _isSearching = false);
+              viewModel.clearSearch();
+            },
+            onSearchChanged: viewModel.updateSearchQuery,
+
+            
+            onCalendarTap: _openDateRangePicker,
+
+            
+            onClearCalendar: viewModel.clearSelectedRange,
+            hasDateFilter: viewModel.selectedRange != null,
+
+            onProfileTap: () => context.push("/profile"),
+          ),
+
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+              itemCount: viewModel.entries.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 0),
+              itemBuilder: (context, index) {
+                final entry = viewModel.entries[index];
+                return TimelineEntry(
+                  title: entry.title ?? '',
+                  content: entry.content,
+                  emoji: entry.emoji ?? '',
+                  createdAt: entry.createdAt,
+                );
+              },
             ),
           ),
-      ],
-    ),
-  );
-}
+        ],
+      ),
+    );
+  }
 
+  Future<void> _openDateRangePicker() async {
+    final now = DateTime.now();
+
+    final selected = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(now.year - 5),
+      lastDate: DateTime(now.year + 1),
+      initialDateRange: viewModel.selectedRange ??
+          DateTimeRange(
+            start: now.subtract(const Duration(days: 7)),
+            end: now,
+          ),
+    );
+
+    if (selected != null) {
+      viewModel.setSelectedRange(selected);
+    }
+  }
 }

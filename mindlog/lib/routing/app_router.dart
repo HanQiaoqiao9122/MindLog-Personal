@@ -5,6 +5,7 @@ import '../ui/timeline/widgets/timeline_page.dart';
 import '../ui/capture/widgets/capture_page.dart';
 import '../ui/insights/widgets/insights_page.dart';
 import '../ui/profile/widgets/profile_page.dart';
+import '../ui/detail/widgets/detail_page.dart';
 import '../ui/core/ui/bottom_nav.dart';
 import 'app_view.dart';
 
@@ -38,6 +39,23 @@ class AppRouter {
         builder: (context, state) => ProfilePage(
         onBack: () => context.pop(),
         ),
+      ),
+      GoRoute(
+        path: '/detail',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) {
+          final entry = state.extra;
+          if (entry == null) {
+            // 防止误跳转导致崩溃：回到 timeline
+            return const Scaffold(
+              body: Center(child: Text('No entry provided')),
+            );
+          }
+          return DetailPage(
+            entry: entry as dynamic, // 这里保持最小侵入；你项目里应该是 DiaryEntry
+            onBack: () => context.pop(),
+          );
+        },
       ),
       ShellRoute(
         navigatorKey: _shellNavigatorKey,

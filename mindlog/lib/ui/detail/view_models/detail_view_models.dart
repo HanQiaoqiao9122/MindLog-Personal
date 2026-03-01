@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
 import '../../../data/model/diary_entry.dart';
 import '../../../data/model/diary_image.dart';
 import '../../../data/repositories/diary_repository.dart';
+import '../../core/models/mood.dart';
 
 class DetailViewModel extends ChangeNotifier {
   final IDiaryRepository _repository;
-
-  /// 当前展示/编辑的 entry（不可变对象，所以用 copyWith 替换）
   DiaryEntry _entry;
   DiaryEntry get entry => _entry;
 
@@ -90,27 +88,18 @@ class DetailViewModel extends ChangeNotifier {
 
   String get dateLine => '$monthShort ${date.year} / $weekdayName';
 
-  String get moodEmoji => _entry.emoji;
+  // ✅ [修改] 现在 entry 里存的是 mood key，比如 "happy" / "tired"
+  // 通过 MoodX.fromKey 转成 enum，再取 emoji
+  String get moodEmoji {
+    final moodKey = (_entry.emoji ?? '').trim(); // ⚠️ 如果字段名不同，这里改成你的字段
+    return MoodX.fromKey(moodKey).emoji;
+  }
 
-  /// 你 entry 里没有 mood label，所以这里用 emoji 映射一个（你后面有正式字段再改）
+  // ✅ [修改] moodLabel 直接用 key 大写即可（你说后期可 upperCase）
   String get moodLabel {
-    switch (moodEmoji) {
-      case '😊':
-      case '😄':
-      case '😁':
-        return 'HAPPY';
-      case '😐':
-      case '🙂':
-        return 'OKAY';
-      case '😢':
-      case '😭':
-        return 'SAD';
-      case '😠':
-      case '😡':
-        return 'ANGRY';
-      default:
-        return 'MOOD';
-    }
+    final moodKey = (_entry.emoji ?? '').trim(); // ⚠️ 同上：字段名不同就改这里
+    if (moodKey.isEmpty) return 'NEUTRAL';
+    return moodKey.toUpperCase();
   }
 
   List<String> get tags => _entry.tags ?? const [];
@@ -183,6 +172,7 @@ class DetailViewModel extends ChangeNotifier {
         status: updated.status,
         origin: updated.origin,
         updatedAt: updated.updatedAt,
+        emoji: updated.emoji,
       );
 
       _isEditing = false;
@@ -195,7 +185,6 @@ class DetailViewModel extends ChangeNotifier {
   }
 
   /// “Regenerate with AI”
-  /// 这里先做成钩子：等你接 AI pipeline 时，把生成逻辑接上再更新 _entry
   Future<void> regenerateWithAI() async {
     _error = 'Regenerate with AI is not wired yet (connect to your AI pipeline).';
     notifyListeners();
@@ -228,8 +217,6 @@ class DetailViewModel extends ChangeNotifier {
   }
 
   String _toPublicUrl(DiaryImage img) {
-    // ⚠️ bucket 名要和你 Supabase Storage 的一致
-    // 如果你的项目不是这个名字，把这里改掉即可
     const bucket = 'diary-images';
     return Supabase.instance.client.storage.from(bucket).getPublicUrl(img.storagePath);
   }

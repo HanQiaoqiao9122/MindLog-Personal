@@ -45,6 +45,7 @@ class TimelineViewModel extends ChangeNotifier {
     }).toList();
   }
 
+
   // ===== Search =====
   void updateSearchQuery(String query) {
     _searchQuery = query;

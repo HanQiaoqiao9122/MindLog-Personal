@@ -25,7 +25,7 @@ class FakeDiaryRepository implements IDiaryRepository {
         content:
             'Today was an amazing day! I managed to complete the first draft of the Pitch Deck.',
         emoji: '😴',
-        tags: null,
+        tags: ['meeting'],
         structuredData: {
           'mood': 'excited',
           'tags': ['pitch', 'productivity'],

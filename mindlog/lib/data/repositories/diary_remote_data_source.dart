@@ -5,6 +5,7 @@ import '../model/diary_entry.dart';
 import '../model/diary_schema.dart';
 import '../services/supabase_service.dart';
 import '../model/diary_image.dart';
+import '../model/diary_ai_generation.dart';
 
 abstract class IDiaryRemoteDataSource {
   Future<List<DiaryEntry>> fetchEntries();
@@ -50,6 +51,12 @@ abstract class IDiaryRemoteDataSource {
     List<String>? tags,
   });
 
+  /// Update emoji without degrading status (AI entry stays AI entry)
+  Future<DiaryEntry> updateEmoji({
+    required DateTime entryDate,
+    required String emoji,
+  });
+
   /// Images table operations (DB enforces max 3 per diary)
   Future<DiaryImage> insertDiaryImage({
     required String diaryId,
@@ -59,6 +66,13 @@ abstract class IDiaryRemoteDataSource {
   Future<List<DiaryImage>> fetchDiaryImages({required String diaryId});
 
   Future<void> deleteDiaryImage({required String imageId});
+
+  /// Delete diary row by entry_date
+  /// (DB should cascade delete diary_images + diary_ai_generations)
+  Future<void> deleteDiary({required DateTime entryDate});
+
+  /// NEW: AI generation history (read)
+  Future<List<DiaryAIGeneration>> fetchAIGenerations({required String diaryId});
 }
 
 class SupabaseDiaryDataSource implements IDiaryRemoteDataSource {
@@ -145,11 +159,11 @@ class SupabaseDiaryDataSource implements IDiaryRemoteDataSource {
           'p_entry_date': _dateOnly(entryDate),
           'p_content': content,
           'p_emoji': emoji,
-          'p_tags': tags,
-          'p_structured_data': structuredData,
           'p_title': title,
           'p_used_preference': usedPreference,
           'p_generated_body': generatedBody,
+          'p_tags': tags,
+          'p_structured_data': structuredData,
           'p_structured_patch': structuredPatch,
         },
       );
@@ -228,6 +242,24 @@ class SupabaseDiaryDataSource implements IDiaryRemoteDataSource {
   }
 
   @override
+  Future<DiaryEntry> updateEmoji({
+    required DateTime entryDate,
+    required String emoji,
+  }) async {
+    try {
+      final res = await _client.rpc(
+        'update_emoji',
+        params: {'p_entry_date': _dateOnly(entryDate), 'p_emoji': emoji},
+      );
+
+      final row = _asMap(res);
+      return DiaryEntry.fromJson(row);
+    } on PostgrestException catch (e) {
+      throw Exception('RPC update_emoji failed: ${e.message}');
+    }
+  }
+
+  @override
   Future<DiaryImage> insertDiaryImage({
     required String diaryId,
     required String storagePath,
@@ -268,6 +300,41 @@ class SupabaseDiaryDataSource implements IDiaryRemoteDataSource {
       await _client.from('diary_images').delete().eq('id', imageId);
     } on PostgrestException catch (e) {
       throw Exception('Delete diary image failed: ${e.message}');
+    }
+  }
+
+  @override
+  Future<void> deleteDiary({required DateTime entryDate}) async {
+    try {
+      // delete exactly one day for current user (RLS must allow delete own)
+      await _client
+          .from(DiarySchema.table)
+          .delete()
+          .eq('entry_date', _dateOnly(entryDate))
+          .limit(1);
+    } on PostgrestException catch (e) {
+      throw Exception('Delete diary failed: ${e.message}');
+    }
+  }
+
+  @override
+  Future<List<DiaryAIGeneration>> fetchAIGenerations({
+    required String diaryId,
+  }) async {
+    try {
+      final res = await _client
+          .from('diary_ai_generations')
+          .select(
+            'id,user_id,diary_id,entry_date,title,generated_body,used_preference,structured_patch,ai_count_after,created_at',
+          )
+          .eq('diary_id', diaryId)
+          .order('created_at', ascending: false);
+
+      return (res as List)
+          .map((e) => DiaryAIGeneration.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } on PostgrestException catch (e) {
+      throw Exception('Fetch AI generations failed: ${e.message}');
     }
   }
 }

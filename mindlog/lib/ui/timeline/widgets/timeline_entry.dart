@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/models/mood.dart';
 
 class TimelineEntry extends StatelessWidget {
   final String content;
@@ -21,6 +22,7 @@ class TimelineEntry extends StatelessWidget {
     final day = createdAt.day;
     final month = _monthString(createdAt.month);
     final time = TimeOfDay.fromDateTime(createdAt).format(context);
+    final mood = MoodX.fromKey(emoji).emoji;
 
     return IntrinsicHeight(
       child: Row(
@@ -116,7 +118,7 @@ class TimelineEntry extends StatelessWidget {
                             shape: BoxShape.circle,
                           ),
                           child: Text(
-                            emoji,
+                            mood,
                             textAlign: TextAlign.center,
                             style: const TextStyle(fontSize: 20),
                           ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
 import '../../../data/repositories/diary_repository.dart';
 import '../view_models/timeline_view_models.dart';
 
@@ -48,8 +49,6 @@ class _TimelinePageState extends State<TimelinePage> {
         children: [
           TimelineHeader(
             isSearching: _isSearching,
-
-            
             onSearchTap: () {
               setState(() => _isSearching = true);
             },
@@ -58,14 +57,9 @@ class _TimelinePageState extends State<TimelinePage> {
               viewModel.clearSearch();
             },
             onSearchChanged: viewModel.updateSearchQuery,
-
-            
             onCalendarTap: _openDateRangePicker,
-
-            
             onClearCalendar: viewModel.clearSelectedRange,
             hasDateFilter: viewModel.selectedRange != null,
-
             onProfileTap: () => context.push("/profile"),
           ),
 
@@ -76,11 +70,18 @@ class _TimelinePageState extends State<TimelinePage> {
               separatorBuilder: (_, __) => const SizedBox(height: 0),
               itemBuilder: (context, index) {
                 final entry = viewModel.entries[index];
+
                 return TimelineEntry(
                   title: entry.title ?? '',
                   content: entry.content,
-                  emoji: entry.emoji ?? '',
+                  emoji: entry.emoji,
                   createdAt: entry.createdAt,
+
+                  /// ✅ 跳转方式和 profile 一样：context.push
+                  onTap: () => context.push(
+                    "/detail",
+                    extra: entry,
+                  ),
                 );
               },
             ),
@@ -106,11 +107,10 @@ class _TimelinePageState extends State<TimelinePage> {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: const ColorScheme.light(
-              primary: Color(0xFF2B7FFF),      // 选中日期 & 顶部条颜色
-              onPrimary: Colors.white,         // 顶部文字颜色
-              onSurface: Colors.black,       // 普通文字颜色
+              primary: Color(0xFF2B7FFF),
+              onPrimary: Colors.white,
+              onSurface: Colors.black,
             ),
-            //dialogBackgroundColor: Colors.white,
           ),
           child: child!,
         );

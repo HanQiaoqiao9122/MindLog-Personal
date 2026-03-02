@@ -5,6 +5,8 @@ import 'data/repositories/diary_repository.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/services/supabase_service.dart';
 import 'data/repositories/fake_diary_repository.dart';
+import 'data/repositories/user_profile_repository.dart';
+import 'data/repositories/user_preferences_repository.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,6 +24,8 @@ void main() async {
           create: (_) =>
               useFakeData ? FakeDiaryRepository() : DiaryRepository(),
         ),
+        Provider<IUserProfileRepository>(create: (_) => UserProfileRepository()),
+        Provider<IUserPreferencesRepository>(create: (_) => UserPreferencesRepository()),
       ],
       child: const MindLogApp(),
     ),

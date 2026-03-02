@@ -25,7 +25,7 @@ class FakeDiaryRepository implements IDiaryRepository {
         content:
             'Today was an amazing day! I managed to complete the first draft of the Pitch Deck.',
         emoji: 'good',
-        tags: ['meeting'],
+        tags: ['pitch', 'productivity'],
         structuredData: {
           'mood': 'good',
           'tags': ['pitch', 'productivity'],
@@ -47,7 +47,7 @@ class FakeDiaryRepository implements IDiaryRepository {
         content:
             'Feeling a bit tired after the long commute, but happy with the progress on the coding task.',
         emoji: 'tired',
-        tags: null,
+        tags: ['commute', 'coding'],
         structuredData: {
           'mood': 'tired',
           'tags': ['commute', 'coding'],
@@ -70,7 +70,7 @@ class FakeDiaryRepository implements IDiaryRepository {
         content:
             'The weather is perfect for a walk. I should take more breaks like this.',
         emoji: 'happy',
-        tags: null,
+        tags: ['nature', 'wellness'],
         structuredData: {
           'mood': 'happy',
           'tags': ['nature', 'wellness'],
@@ -92,7 +92,7 @@ class FakeDiaryRepository implements IDiaryRepository {
         content:
             'Exploring some new Flutter animations. It is quite fun to see things move smoothly!',
         emoji: 'sad',
-        tags: null,
+        tags: ['flutter', 'ui'],
         structuredData: {
           'mood': 'sad',
           'tags': ['flutter', 'ui'],

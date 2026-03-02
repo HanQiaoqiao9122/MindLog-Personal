@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
-
 import '../model/user_preferences.dart';
 import 'user_preferences_remote_data_source.dart';
 
+// =========================================================
+// 1) Interface FIRST
+// =========================================================
 abstract class IUserPreferencesRepository {
   ValueNotifier<UserPreferences?> get preferencesNotifier;
 
@@ -17,7 +19,7 @@ abstract class IUserPreferencesRepository {
     String? aiTone,
     String? writingStyle,
     String? handleUnclear,
-    List<String>? focusAreas,
+    List<String>? focusAreas, // UI term -> model emphasis -> DB emphasis
     String? insightDepth,
   });
 
@@ -25,6 +27,9 @@ abstract class IUserPreferencesRepository {
   Future<UserPreferences> resetToDefault();
 }
 
+// =========================================================
+// 2) Implementation BELOW
+// =========================================================
 class UserPreferencesRepository implements IUserPreferencesRepository {
   final IUserPreferencesRemoteDataSource _remote;
   final ValueNotifier<UserPreferences?> _notifier = ValueNotifier(null);
@@ -44,49 +49,25 @@ class UserPreferencesRepository implements IUserPreferencesRepository {
   Future<UserPreferences?> load() async {
     await ensure();
     final p = await _remote.fetchMyPreferences();
-    _notifier.value = p;
-    return p;
+    final safe = p?.sanitize();
+    _notifier.value = safe;
+    return safe;
   }
 
-  void _validate({
-    String? aiTone,
-    String? writingStyle,
-    String? handleUnclear,
-    List<String>? focusAreas,
-    String? insightDepth,
-  }) {
-    if (aiTone != null && !UserPreferencesOptions.tones.contains(aiTone)) {
-      throw ArgumentError('Invalid aiTone: $aiTone');
-    }
-    if (writingStyle != null &&
-        !UserPreferencesOptions.writingStyles.contains(writingStyle)) {
-      throw ArgumentError('Invalid writingStyle: $writingStyle');
-    }
-    if (handleUnclear != null &&
-        !UserPreferencesOptions.handleUnclearModes.contains(handleUnclear)) {
-      throw ArgumentError('Invalid handleUnclear: $handleUnclear');
-    }
-    if (insightDepth != null &&
-        !UserPreferencesOptions.insightDepths.contains(insightDepth)) {
-      throw ArgumentError('Invalid insightDepth: $insightDepth');
-    }
-    if (focusAreas != null) {
-      final invalid = focusAreas
-          .where((x) => !UserPreferencesOptions.emphasis.contains(x))
-          .toList();
-      if (invalid.isNotEmpty) {
-        throw ArgumentError('Invalid focusAreas: $invalid');
-      }
-    }
-  }
+  Future<UserPreferences> _requireCurrent() async {
+    await ensure();
 
-  List<String>? _sanitizeFocusAreas(List<String>? focusAreas) {
-    if (focusAreas == null) return null;
-    final set = <String>{};
-    for (final x in focusAreas) {
-      if (UserPreferencesOptions.emphasis.contains(x)) set.add(x);
+    final cached = _notifier.value;
+    if (cached != null && cached.userId.isNotEmpty) return cached.sanitize();
+
+    final fetched = await _remote.fetchMyPreferences();
+    final safe = fetched?.sanitize();
+    if (safe == null || safe.userId.isEmpty) {
+      throw Exception('Failed to load user preferences');
     }
-    return set.toList();
+
+    _notifier.value = safe;
+    return safe;
   }
 
   @override
@@ -97,58 +78,39 @@ class UserPreferencesRepository implements IUserPreferencesRepository {
     List<String>? focusAreas,
     String? insightDepth,
   }) async {
-    _validate(
-      aiTone: aiTone,
-      writingStyle: writingStyle,
-      handleUnclear: handleUnclear,
-      focusAreas: focusAreas,
-      insightDepth: insightDepth,
+    final current = await _requireCurrent();
+
+    // Patch current with provided args; null => keep existing
+    final patched = current
+        .copyWith(
+          aiTone: aiTone,
+          writingStyle: writingStyle,
+          handleUnclear: handleUnclear,
+          emphasis: focusAreas, // UI term -> model field
+          insightDepth: insightDepth,
+        )
+        .sanitize();
+
+    // Persist sanitized values (DB column is emphasis)
+    final saved = await _remote.upsertMyPreferences(
+      aiTone: patched.aiTone,
+      writingStyle: patched.writingStyle,
+      handleUnclear: patched.handleUnclear,
+      emphasis: patched.emphasis,
+      insightDepth: patched.insightDepth,
     );
 
-    final cleanedFocusAreas = _sanitizeFocusAreas(focusAreas);
-
-    // NOTE: DB column is still `emphasis` (backward-compatible)
-    final p = await _remote.upsertMyPreferences(
-      aiTone: aiTone,
-      writingStyle: writingStyle,
-      handleUnclear: handleUnclear,
-      emphasis: cleanedFocusAreas,
-      insightDepth: insightDepth,
-    );
-
-    // ensure notifier never holds dirty values
-    final safe = p.sanitize();
+    final safe = saved.sanitize();
     _notifier.value = safe;
     return safe;
   }
 
   @override
   Future<UserPreferences> resetToDefault() async {
-    // Ensure row exists first, then reset to defaults.
-    await ensure();
+    final current = await _requireCurrent();
+    final defaults = UserPreferences.defaultsFor(current.userId).sanitize();
 
-    // Use model defaults to avoid duplicated hard-coded strings
-    final current = _notifier.value;
-    final userId = current?.userId;
-
-    // If notifier is empty (e.g., first time), load once to get userId
-    final resolvedUserId =
-        userId ?? (await _remote.fetchMyPreferences())?.userId;
-    if (resolvedUserId == null || resolvedUserId.isEmpty) {
-      // As a fallback, just call update with default literals.
-      final p = await update(
-        aiTone: 'neutral',
-        writingStyle: 'first_person',
-        handleUnclear: 'Use only what I say',
-        focusAreas: const ['events', 'emotions', 'Task'],
-        insightDepth: 'summary_only',
-      );
-      return p;
-    }
-
-    final defaults = UserPreferences.defaultsFor(resolvedUserId);
-
-    final p = await _remote.upsertMyPreferences(
+    final saved = await _remote.upsertMyPreferences(
       aiTone: defaults.aiTone,
       writingStyle: defaults.writingStyle,
       handleUnclear: defaults.handleUnclear,
@@ -156,7 +118,7 @@ class UserPreferencesRepository implements IUserPreferencesRepository {
       insightDepth: defaults.insightDepth,
     );
 
-    final safe = p.sanitize();
+    final safe = saved.sanitize();
     _notifier.value = safe;
     return safe;
   }

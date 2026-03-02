@@ -4,21 +4,31 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/supabase_service.dart';
 import '../model/user_preferences.dart';
 
+// =========================================================
+// 1) Interface FIRST
+// =========================================================
 abstract class IUserPreferencesRemoteDataSource {
   Future<void> ensureMyPreferencesRow();
 
   Future<UserPreferences?> fetchMyPreferences();
 
   /// Upsert only provided fields (null means "do not change").
+  ///
+  /// NOTE:
+  /// - This API does NOT support clearing fields to NULL.
+  ///   If you need "clear", create a dedicated RPC or dedicated methods.
   Future<UserPreferences> upsertMyPreferences({
     String? aiTone,
     String? writingStyle,
     String? handleUnclear,
-    List<String>? emphasis, // focus areas in UI
+    List<String>? emphasis, // focus areas in UI (DB column: emphasis)
     String? insightDepth,
   });
 }
 
+// =========================================================
+// 2) Implementation BELOW
+// =========================================================
 class SupabaseUserPreferencesRemoteDataSource
     implements IUserPreferencesRemoteDataSource {
   final SupabaseClient _client;
@@ -36,57 +46,21 @@ class SupabaseUserPreferencesRemoteDataSource
     return user.id;
   }
 
-  /// Keep DB clean: validate + sanitize inputs before writing.
-  void _validateInput({
-    String? aiTone,
-    String? writingStyle,
-    String? handleUnclear,
-    List<String>? emphasis,
-    String? insightDepth,
-  }) {
-    if (aiTone != null && !UserPreferencesOptions.tones.contains(aiTone)) {
-      throw ArgumentError('Invalid aiTone: $aiTone');
-    }
-    if (writingStyle != null &&
-        !UserPreferencesOptions.writingStyles.contains(writingStyle)) {
-      throw ArgumentError('Invalid writingStyle: $writingStyle');
-    }
-    if (handleUnclear != null &&
-        !UserPreferencesOptions.handleUnclearModes.contains(handleUnclear)) {
-      throw ArgumentError('Invalid handleUnclear: $handleUnclear');
-    }
-    if (insightDepth != null &&
-        !UserPreferencesOptions.insightDepths.contains(insightDepth)) {
-      throw ArgumentError('Invalid insightDepth: $insightDepth');
-    }
-    if (emphasis != null) {
-      final invalid = emphasis
-          .where((x) => !UserPreferencesOptions.emphasis.contains(x))
-          .toList();
-      if (invalid.isNotEmpty) {
-        throw ArgumentError('Invalid emphasis/focusAreas: $invalid');
-      }
-    }
-  }
-
-  List<String>? _sanitizeEmphasis(List<String>? list) {
-    if (list == null) return null;
-    // de-dup + keep allowed only
-    final set = <String>{};
-    for (final item in list) {
-      if (UserPreferencesOptions.emphasis.contains(item)) {
-        set.add(item);
-      }
-    }
-    return set.toList();
+  /// Optional light defense:
+  /// - de-dup list
+  /// - keep order not guaranteed
+  ///
+  /// Business validation belongs to:
+  /// - model sanitize/validate
+  /// - DB CHECK constraints
+  List<String>? _dedupList(List<String>? v) {
+    if (v == null) return null;
+    return v.toSet().toList();
   }
 
   @override
   Future<void> ensureMyPreferencesRow() async {
     final userId = _requireUserId();
-
-    // Requires a unique constraint/PK on user_id for true upsert correctness.
-    // We make it explicit with onConflict.
     try {
       await _client.from(_table).upsert({
         'user_id': userId,
@@ -108,6 +82,8 @@ class SupabaseUserPreferencesRemoteDataSource
           .maybeSingle();
 
       if (res == null) return null;
+
+      // fromJson already sanitize() to avoid dirty DB values crashing UI
       return UserPreferences.fromJson(res as Map<String, dynamic>);
     } on PostgrestException catch (e) {
       throw Exception('fetchMyPreferences failed: ${e.message}');
@@ -124,25 +100,13 @@ class SupabaseUserPreferencesRemoteDataSource
   }) async {
     final userId = _requireUserId();
 
-    _validateInput(
-      aiTone: aiTone,
-      writingStyle: writingStyle,
-      handleUnclear: handleUnclear,
-      emphasis: emphasis,
-      insightDepth: insightDepth,
-    );
-
-    final cleanedEmphasis = _sanitizeEmphasis(emphasis);
-
-    // NOTE:
-    // - null means "do not change" (so we don't send that key)
-    // - if you want "clear field", you need a separate API or sentinel.
+    // Build patch payload: null => do not change
     final payload = <String, dynamic>{
       'user_id': userId,
       if (aiTone != null) 'ai_tone': aiTone,
       if (writingStyle != null) 'writing_style': writingStyle,
       if (handleUnclear != null) 'handle_unclear': handleUnclear,
-      if (cleanedEmphasis != null) 'emphasis': cleanedEmphasis,
+      if (emphasis != null) 'emphasis': _dedupList(emphasis),
       if (insightDepth != null) 'insight_depth': insightDepth,
     };
 

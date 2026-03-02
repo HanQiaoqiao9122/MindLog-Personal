@@ -1,10 +1,12 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-
 import '../model/user_profile.dart';
 import 'user_profile_remote_data_source.dart';
 import 'avatar_remote_data_source.dart';
 
+// =========================================================
+// 1) Interface FIRST
+// =========================================================
 abstract class IUserProfileRepository {
   ValueNotifier<UserProfile?> get profileNotifier;
 
@@ -35,6 +37,9 @@ abstract class IUserProfileRepository {
   Future<UserProfile> resetProfile({bool deleteAvatarFromStorage = true});
 }
 
+// =========================================================
+// 2) Implementation BELOW
+// =========================================================
 class UserProfileRepository implements IUserProfileRepository {
   final IUserProfileRemoteDataSource _remote;
   final IAvatarRemoteDataSource _avatarRemote;
@@ -88,7 +93,7 @@ class UserProfileRepository implements IUserProfileRepository {
     File file, {
     bool deleteOld = true,
   }) async {
-    // Ensure we have current profile
+    // Ensure we have current profile (for old avatar path)
     final current = _notifier.value ?? await load();
     final oldPath = current?.avatarPath;
 
@@ -160,11 +165,9 @@ class UserProfileRepository implements IUserProfileRepository {
   Future<UserProfile> resetProfile({
     bool deleteAvatarFromStorage = true,
   }) async {
-    // Reset nickname + avatar. Do nickname first or avatar first, either is ok.
-    // We'll clear avatar first so we can delete storage file reliably.
-    final afterAvatar = await clearAvatar(
-      deleteFromStorage: deleteAvatarFromStorage,
-    );
+    // Clear avatar first (so we can still delete storage reliably),
+    // then clear nickname.
+    await clearAvatar(deleteFromStorage: deleteAvatarFromStorage);
     final afterNick = await clearNickname();
     return afterNick;
   }

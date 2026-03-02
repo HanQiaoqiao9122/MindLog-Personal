@@ -1,46 +1,76 @@
+// User Preferences
 import 'package:flutter/foundation.dart';
 
-/// =========================================================
-/// User Preferences
-/// - Schema keys match Supabase columns:
-///   user_id, ai_tone, writing_style, handle_unclear,
-///   emphasis, insight_depth, updated_at
-/// - UI should use UserPreferencesOptions for dropdowns/multiselects
-/// =========================================================
-
-/// Allowed option lists (UI can use directly)
 class UserPreferencesOptions {
-  /// writing tone
+  // -----------------------
+  // Writing Tone
+  // -----------------------
+  static const toneNeutral = 'neutral';
+  static const toneEmpathetic = 'empathetic';
+  static const toneAnalytical = 'analytical';
+  static const toneEnthusiastic = 'enthusiastic';
+
   static const tones = <String>[
-    'neutral',
-    'empathetic',
-    'analytical',
-    'enthusiastic',
+    toneNeutral,
+    toneEmpathetic,
+    toneAnalytical,
+    toneEnthusiastic,
   ];
 
-  /// writing style
+  // -----------------------
+  // Writing Style
+  // -----------------------
+  static const styleLikeMyself = 'Like myself';
+  static const styleLikeBetterMe = 'Like a better me';
+  static const styleLikeSkilledWriter = 'Like a skilled writer';
+  static const styleLikeRecorder = 'Like a recorder';
+
   static const writingStyles = <String>[
-    'Like myself',
-    'Like a better me',
-    'Like a skilled writer',
-    'Like a recorder',
+    styleLikeMyself,
+    styleLikeBetterMe,
+    styleLikeSkilledWriter,
+    styleLikeRecorder,
   ];
 
-  /// focus areas (stored as `emphasis` in DB for backward-compat)
-  static const emphasis = <String>['events', 'emotions', 'gratitude', 'tasks'];
+  // -----------------------
+  // Focus Areas / Emphasis (DB column: emphasis)
+  // -----------------------
+  static const emphasisEvents = 'events';
+  static const emphasisEmotions = 'emotions';
+  static const emphasisGratitude = 'gratitude';
+  static const emphasisTasks = 'tasks';
 
-  /// handle unclear details
+  static const emphasis = <String>[
+    emphasisEvents,
+    emphasisEmotions,
+    emphasisGratitude,
+    emphasisTasks,
+  ];
+
+  // -----------------------
+  // Handle Unclear Details
+  // -----------------------
+  static const unclearUseOnlyWhatISay = 'Use only what I say';
+  static const unclearLightlyFillGaps = 'Lightly fill gaps';
+  static const unclearPolishLikeDiary = 'Polish like a diary';
+
   static const handleUnclearModes = <String>[
-    'Use only what I say',
-    'Lightly fill gaps',
-    'Polish like a diary',
+    unclearUseOnlyWhatISay,
+    unclearLightlyFillGaps,
+    unclearPolishLikeDiary,
   ];
 
-  /// insights settings
+  // -----------------------
+  // Insight Depth
+  // -----------------------
+  static const depthSummaryOnly = 'summary_only';
+  static const depthPlusPatterns = 'Plus patterns';
+  static const depthPlusSuggestions = 'Plus suggestions';
+
   static const insightDepths = <String>[
-    'summary_only',
-    'Plus patterns',
-    'Plus suggestions',
+    depthSummaryOnly,
+    depthPlusPatterns,
+    depthPlusSuggestions,
   ];
 }
 
@@ -54,13 +84,13 @@ class UserPreferences {
   /// writing style
   final String? writingStyle;
 
-  /// handle unclear details:
+  /// handle unclear details
   final String? handleUnclear;
 
-  /// focus areas (DB column is `emphasis`):
+  /// focus areas (DB column is `emphasis`)
   final List<String>? emphasis;
 
-  /// insights settings:
+  /// insights settings
   final String? insightDepth;
 
   final DateTime? updatedAt;
@@ -77,20 +107,22 @@ class UserPreferences {
 
   /// Product default preferences (used by repository resetToDefault / ensure)
   static UserPreferences defaultsFor(String userId) {
-    return const UserPreferences(
-      userId: '',
-      aiTone: 'neutral',
-      writingStyle: 'Like myself',
-      handleUnclear: 'Use only what I say',
-      emphasis: ['events', 'emotions', 'tasks'],
-      insightDepth: 'summary_only',
+    return UserPreferences(
+      userId: userId,
+      aiTone: UserPreferencesOptions.toneNeutral,
+      writingStyle: UserPreferencesOptions.styleLikeMyself,
+      handleUnclear: UserPreferencesOptions.unclearUseOnlyWhatISay,
+      emphasis: const [
+        UserPreferencesOptions.emphasisEvents,
+        UserPreferencesOptions.emphasisEmotions,
+        UserPreferencesOptions.emphasisTasks,
+      ],
+      insightDepth: UserPreferencesOptions.depthSummaryOnly,
       updatedAt: null,
-    ).copyWith(userId: userId);
+    ).sanitize();
   }
 
-  /// ------------------------------
-  /// CopyWith (with optional clears)
-  /// ------------------------------
+  /// CopyWith
   UserPreferences copyWith({
     String? userId,
     String? aiTone,
@@ -122,10 +154,7 @@ class UserPreferences {
     );
   }
 
-  /// ------------------------------
-  /// Validation / Sanitization
-  /// ------------------------------
-  /// validate(): throws in debug/dev if invalid values exist
+  /// validate(): throws if invalid values exist
   void validate() {
     if (aiTone != null && !UserPreferencesOptions.tones.contains(aiTone)) {
       throw ArgumentError('Invalid aiTone: $aiTone');
@@ -188,9 +217,9 @@ class UserPreferences {
     );
   }
 
-  /// ------------------------------
-  /// JSON helpers
-  /// ------------------------------
+  // -----------------------
+  // JSON helpers
+  // -----------------------
   static DateTime? _parseDateTime(dynamic v) {
     if (v == null) return null;
     if (v is DateTime) return v;
@@ -228,7 +257,6 @@ class UserPreferences {
       'handle_unclear': safe.handleUnclear,
       'emphasis': safe.emphasis,
       'insight_depth': safe.insightDepth,
-      // usually DB trigger manages updated_at; keep if you need client-side write
       'updated_at': safe.updatedAt?.toIso8601String(),
     };
   }

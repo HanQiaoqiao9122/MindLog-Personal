@@ -4,6 +4,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/supabase_service.dart';
 import '../model/user_profile.dart';
 
+// =========================================================
+// 1) Interface FIRST
+// =========================================================
 abstract class IUserProfileRemoteDataSource {
   Future<UserProfile?> fetchMyProfile();
   Future<UserProfile> upsertMyProfile({String? nickname, String? avatarPath});
@@ -18,9 +21,16 @@ abstract class IUserProfileRemoteDataSource {
   Future<UserProfile> clearMyNickname();
 }
 
+// =========================================================
+// 2) Implementation BELOW
+// =========================================================
 class SupabaseUserProfileRemoteDataSource
     implements IUserProfileRemoteDataSource {
-  final SupabaseClient _client = SupabaseService.client;
+  final SupabaseClient _client;
+
+  SupabaseUserProfileRemoteDataSource({SupabaseClient? client})
+    : _client = client ?? SupabaseService.client;
+
   static const String _table = 'user_profile';
   static const String _selectCols = 'user_id,nickname,avatar_path,updated_at';
 
@@ -28,6 +38,12 @@ class SupabaseUserProfileRemoteDataSource
     final user = _client.auth.currentUser;
     if (user == null) throw Exception('Not authenticated');
     return user.id;
+  }
+
+  // Optional light defense: trim and treat empty as null.
+  String? _clean(String? v) {
+    final x = v?.trim();
+    return (x == null || x.isEmpty) ? null : x;
   }
 
   @override
@@ -67,11 +83,14 @@ class SupabaseUserProfileRemoteDataSource
   }) async {
     final userId = _requireUserId();
 
+    final nick = _clean(nickname);
+    final avatar = _clean(avatarPath);
+
     try {
       final payload = <String, dynamic>{
         'user_id': userId,
-        if (nickname != null) 'nickname': nickname,
-        if (avatarPath != null) 'avatar_path': avatarPath,
+        if (nick != null) 'nickname': nick,
+        if (avatar != null) 'avatar_path': avatar,
       };
 
       final res = await _client

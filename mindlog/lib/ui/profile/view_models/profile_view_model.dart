@@ -61,6 +61,7 @@ class ProfileViewModel extends ChangeNotifier {
     _refreshPreferences();
   }
 
+
   void _initFromAuth() {
     final user = _authRepository.currentUser;
     _email = user?.email ?? '';

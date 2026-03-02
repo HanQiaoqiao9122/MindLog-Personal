@@ -51,19 +51,16 @@ class UserPreferences {
   /// writing tone: neutral/empathetic/analytical/enthusiastic
   final String? aiTone;
 
-  /// writing style: better_self/first_person/observer
+  /// writing style
   final String? writingStyle;
 
   /// handle unclear details:
-  /// ask_me / make_inference / leave_blank
   final String? handleUnclear;
 
   /// focus areas (DB column is `emphasis`):
-  /// events/emotions/growth/gratitude/tasks
   final List<String>? emphasis;
 
   /// insights settings:
-  /// summary_only / identify_patterns / growth_guidance
   final String? insightDepth;
 
   final DateTime? updatedAt;
@@ -84,8 +81,8 @@ class UserPreferences {
       userId: '',
       aiTone: 'neutral',
       writingStyle: 'Like myself',
-      handleUnclear: 'ask_me',
-      emphasis: ['events', 'emotions', 'growth'],
+      handleUnclear: 'Use only what I say',
+      emphasis: ['events', 'emotions', 'tasks'],
       insightDepth: 'summary_only',
       updatedAt: null,
     ).copyWith(userId: userId);

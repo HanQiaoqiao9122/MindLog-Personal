@@ -16,24 +16,22 @@ Rules:
 `.trim();
 }
 
-// attempt 1/2/3：让“重试思路不同”
 export function buildEntryUserPrompt(params: {
   rawText: string;
   recentContext?: string;
-  preferencesText?: string;
-  attempt: 1 | 2 | 3;
+  attempt?: 1 | 2 | 3; // optional, default 1
 }) {
+  const attempt = params.attempt ?? 1;
+
+  // 让每次重试“思路不同”
   const style =
-    params.attempt === 1
-      ? "First attempt: balanced, faithful summary."
-      : params.attempt === 2
-        ? "Second attempt: emphasize emotions and inner experience; use different phrasing."
-        : "Third attempt: emphasize actionable reflection and learning; keep concise and fresh wording.";
+    attempt === 1
+      ? "Attempt 1: Balanced and faithful."
+      : attempt === 2
+        ? "Attempt 2: Use different wording; emphasize emotions and inner experience."
+        : "Attempt 3: Use different wording; emphasize actionable insights and learning; keep concise.";
 
   return `
-Preferences (if any):
-${params.preferencesText ?? ""}
-
 ${style}
 
 Recent context:

@@ -11,24 +11,13 @@ export async function fetchDiaryById(params: { entryId: string; userId: string }
   return rows?.[0] ?? null;
 }
 
-export async function fetchUserPreferences(userId: string) {
-  const rows = await supabaseRest<any[]>(
-    `user_preferences?user_id=eq.${userId}&select=*`,
-    "GET",
-    undefined,
-    { useServiceRole: true },
-  );
-  return rows?.[0] ?? null;
-}
-
 export async function updateDiaryAfterGen(params: {
   entryId: string;
   userId: string;
   structured: StructuredEntry;
-  usedPreference: any;
-  attempt: number;
+  attempt?: number; // optional
 }) {
-  const payload = {
+  const payload: Record<string, unknown> = {
     title: params.structured.title,
     structured_data: params.structured,
     generated_body: [
@@ -36,11 +25,12 @@ export async function updateDiaryAfterGen(params: {
       `Key moments:\n- ${params.structured.key_moments.join("\n- ")}`,
       `Reflection: ${params.structured.reflection}`,
     ].join("\n\n"),
-    used_preference: params.usedPreference ?? null,
-    ai_count: params.attempt,        // 你也可以改成 ai_count = ai_count + 1（需要 rpc 或先读再写）
-    status: "ai_generated",
+    status: "need_review", // ✅ 新流程关键：生成后变为 need_review
     updated_at: new Date().toISOString(),
   };
+
+  // 可选：如果你想记录 ai_count（不强制）
+  if (typeof params.attempt === "number") payload.ai_count = params.attempt;
 
   const rows = await supabaseRest<any[]>(
     `diaries?id=eq.${params.entryId}&user_id=eq.${params.userId}`,
@@ -48,11 +38,6 @@ export async function updateDiaryAfterGen(params: {
     payload,
     { useServiceRole: true, preferReturnRep: true },
   );
-  return rows?.[0] ?? null;
-}
 
-export function prefsToText(prefs: any): string {
-  if (!prefs) return "";
-  // 先简单拼接，后面你想更精细再改
-  return JSON.stringify(prefs);
+  return rows?.[0] ?? null;
 }

@@ -14,9 +14,8 @@ export async function getUserIdFromJwt(jwt: string): Promise<string> {
   return user.id as string;
 }
 
-export function extractBearer(req: Request): string {
+export function tryExtractBearer(req: Request): string | null {
   const authHeader = req.headers.get("Authorization") || "";
-  const match = authHeader.match(/^Bearer\s+(.+)$/i);
-  if (!match) throw new Error("Missing Bearer token");
-  return match[1];
+  const m = authHeader.match(/^Bearer\s+(.+)$/i);
+  return m ? m[1] : null;
 }

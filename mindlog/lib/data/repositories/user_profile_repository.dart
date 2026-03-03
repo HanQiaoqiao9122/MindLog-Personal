@@ -1,26 +1,45 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-
 import '../model/user_profile.dart';
 import 'user_profile_remote_data_source.dart';
 import 'avatar_remote_data_source.dart';
 
+// =========================================================
+// 1) Interface FIRST
+// =========================================================
 abstract class IUserProfileRepository {
   ValueNotifier<UserProfile?> get profileNotifier;
 
+  // C (Create-if-not-exist)
+  Future<void> ensure();
+
+  // R (Read)
   Future<UserProfile?> load();
+
+  // U (Update)
   Future<UserProfile> updateNickname(String nickname);
   Future<UserProfile> updateAvatarPath(String avatarPath);
 
-  /// Upload to Storage(`avatars`) then update profile.avatar_path
+  /// Upload to Storage(`avatars`) then update profile.avatar_path (OPTIONAL flow)
   Future<UserProfile> uploadAndSetAvatar(File file, {bool deleteOld = true});
 
   /// For UI display
   Future<String?> getAvatarSignedUrl({int expiresInSeconds});
 
-  Future<void> ensure();
+  // D (Delete-like / Reset)
+  /// Clear avatar_path to NULL, optionally delete storage object.
+  Future<UserProfile> clearAvatar({bool deleteFromStorage = true});
+
+  /// Optional: clear nickname to NULL
+  Future<UserProfile> clearNickname();
+
+  /// Optional: reset both nickname + avatar
+  Future<UserProfile> resetProfile({bool deleteAvatarFromStorage = true});
 }
 
+// =========================================================
+// 2) Implementation BELOW
+// =========================================================
 class UserProfileRepository implements IUserProfileRepository {
   final IUserProfileRemoteDataSource _remote;
   final IAvatarRemoteDataSource _avatarRemote;
@@ -51,14 +70,20 @@ class UserProfileRepository implements IUserProfileRepository {
 
   @override
   Future<UserProfile> updateNickname(String nickname) async {
-    final p = await _remote.upsertMyProfile(nickname: nickname);
+    final v = nickname.trim();
+    if (v.isEmpty) throw Exception('Nickname cannot be empty');
+
+    final p = await _remote.upsertMyProfile(nickname: v);
     _notifier.value = p;
     return p;
   }
 
   @override
   Future<UserProfile> updateAvatarPath(String avatarPath) async {
-    final p = await _remote.upsertMyProfile(avatarPath: avatarPath);
+    final v = avatarPath.trim();
+    if (v.isEmpty) throw Exception('avatarPath cannot be empty');
+
+    final p = await _remote.upsertMyProfile(avatarPath: v);
     _notifier.value = p;
     return p;
   }
@@ -68,9 +93,8 @@ class UserProfileRepository implements IUserProfileRepository {
     File file, {
     bool deleteOld = true,
   }) async {
-    // make sure we have current profile
+    // Ensure we have current profile (for old avatar path)
     final current = _notifier.value ?? await load();
-
     final oldPath = current?.avatarPath;
 
     // 1) upload new file
@@ -104,5 +128,47 @@ class UserProfileRepository implements IUserProfileRepository {
       path,
       expiresInSeconds: expiresInSeconds,
     );
+  }
+
+  @override
+  Future<UserProfile> clearAvatar({bool deleteFromStorage = true}) async {
+    // Get old path for optional storage deletion
+    final current = _notifier.value ?? await load();
+    if (current == null) throw Exception('Profile not found');
+
+    final oldPath = current.avatarPath;
+
+    // 1) set avatar_path = NULL in DB
+    final updated = await _remote.clearMyAvatarPath();
+    _notifier.value = updated;
+
+    // 2) optionally delete storage object
+    if (deleteFromStorage && oldPath != null && oldPath.isNotEmpty) {
+      try {
+        await _avatarRemote.deleteAvatar(oldPath);
+      } catch (_) {
+        // do not fail user flow
+      }
+    }
+
+    return updated;
+  }
+
+  @override
+  Future<UserProfile> clearNickname() async {
+    final updated = await _remote.clearMyNickname();
+    _notifier.value = updated;
+    return updated;
+  }
+
+  @override
+  Future<UserProfile> resetProfile({
+    bool deleteAvatarFromStorage = true,
+  }) async {
+    // Clear avatar first (so we can still delete storage reliably),
+    // then clear nickname.
+    await clearAvatar(deleteFromStorage: deleteAvatarFromStorage);
+    final afterNick = await clearNickname();
+    return afterNick;
   }
 }

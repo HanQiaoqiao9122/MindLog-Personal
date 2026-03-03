@@ -63,4 +63,28 @@ class DiarySchema {
         .join(',\n');
     return 'CREATE TABLE $table (\n$cols\n)';
   }
+
+  // ----------------------------
+  // Offline image queue (SQLite)
+  // ----------------------------
+
+  /// Local-only table: pending images waiting to upload when network returns.
+  /// Queue by entry_date (offline drafts do not have remote diary_id yet).
+  static const pendingImagesTable = 'pending_diary_images';
+
+  static const pendingImagesColumns = <String, String>{
+    'id': 'TEXT PRIMARY KEY',
+    'entry_date': 'TEXT NOT NULL',
+    'camera_path': 'TEXT',
+    'local_path': 'TEXT NOT NULL',
+    'remote_path': 'TEXT',
+    'created_at': 'TEXT NOT NULL',
+  };
+
+  static String get sqliteCreatePendingImagesTable {
+    final cols = pendingImagesColumns.entries
+        .map((e) => '${e.key} ${e.value}')
+        .join(',\n');
+    return 'CREATE TABLE $pendingImagesTable (\n$cols\n)';
+  }
 }

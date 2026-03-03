@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../ui/login/widgets/login_page.dart';
 import '../ui/signup/widgets/signup_page.dart';
+import '../ui/signup/widgets/signup_email_verify.dart';
 import '../ui/login/widgets/login_back_page.dart';
 import '../ui/timeline/widgets/timeline_page.dart';
 import '../ui/capture/widgets/capture_page.dart';
@@ -60,9 +61,15 @@ class AppRouter {
       ),
       GoRoute(
         path: '/signup',
-        builder: (context, state) =>
-            SignupPage(onLoginSuccess: () => context.go('/timeline')),
+        builder: (context, state) => const SignupPage(),
       ),
+      GoRoute(
+        path: '/signup/verify',
+        builder: (context, state) {
+          final email = state.uri.queryParameters['email'] ?? '';
+          return SignupEmailVerifyPage(email: email);
+        },
+),
       GoRoute(
         path: '/capture',
         parentNavigatorKey: _rootNavigatorKey,

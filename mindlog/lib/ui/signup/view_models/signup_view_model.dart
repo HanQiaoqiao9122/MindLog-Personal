@@ -1,74 +1,74 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../../data/repositories/auth_repository.dart';
 
 class SignupViewModel extends ChangeNotifier {
-  final IAuthRepository _repository;
+  final SupabaseClient _supabase = Supabase.instance.client;
 
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
 
-  User? _user;
   bool _isLoading = false;
   String? _errorMessage;
 
-  SignupViewModel({IAuthRepository? repository})
-    : _repository = repository ?? AuthRepository() {
-    _init();
-  }
-
-  User? get user => _user;
-  bool get isAuthenticated => _user != null;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
-  void _init() {
-    _user = _repository.currentUser;
-    _loadLastLoginEmail();
+  void clearPassword() {
+    passwordController.clear();
     notifyListeners();
-
-    _repository.authStateChanges.listen((state) {
-      _user = state.session?.user;
-      notifyListeners();
-    });
   }
 
-  Future<void> _loadLastLoginEmail() async {
-  try {
-    final lastEmail = await _repository.getLastLoginEmail();
-    if (lastEmail != null && lastEmail.trim().isNotEmpty) {
-      emailController.text = lastEmail;
-      // password remain empty
+  /// basic email format check (enough for UI)
+  bool isValidEmail(String email) {
+    final e = email.trim();
+    final reg = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
+    return reg.hasMatch(e);
+  }
+
+  /// you can tune this rule
+  bool isValidPassword(String password) {
+    return password.trim().length >= 6;
+  }
+
+  /// Sign up and trigger email OTP
+  Future<void> signUp({
+    required VoidCallback onSuccessNavigateToVerify,
+  }) async {
+    final email = emailController.text.trim();
+    final password = passwordController.text.trim();
+
+    // UI validation here
+    if (!isValidEmail(email)) {
+      _errorMessage = 'Please enter a valid email address.';
       notifyListeners();
+      return;
     }
-  } catch (_) {
-    // Ignore errors silently
-  }
-}
+    if (!isValidPassword(password)) {
+      _errorMessage = 'Password must be at least 6 characters.';
+      notifyListeners();
+      return;
+    }
 
-  Future<void> login(VoidCallback onSuccess) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
-      final email = emailController.text.trim();
-      final password = passwordController.text.trim();
+      // This will send confirmation/OTP email depending on your Supabase Auth settings.
+      await _supabase.auth.signUp(email: email, password: password);
 
-      await _repository.signIn(email, password);
-      await _repository.saveLastLoginEmail(email);
-      onSuccess();
+      // Clear password for safety
+      passwordController.clear();
 
+      onSuccessNavigateToVerify();
+    } on AuthException catch (e) {
+      _errorMessage = e.message;
     } catch (e) {
       _errorMessage = e.toString();
     } finally {
       _isLoading = false;
       notifyListeners();
     }
-  }
-
-  Future<void> signOut() async {
-    await _repository.signOut();
   }
 
   @override

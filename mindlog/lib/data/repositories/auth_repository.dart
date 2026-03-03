@@ -1,4 +1,7 @@
+// lib/data/repositories/auth_repository.dart
+
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../services/supabase_service.dart';
 import '../services/local_storage_service.dart';
 
@@ -17,13 +20,15 @@ abstract class IAuthRepository {
   /// Update auth email (may require email confirmation depending on project settings).
   Future<UserResponse> changeEmail(String newEmail);
 
-  /// Update auth password.
+  /// Update auth password (no old password verification).
   Future<UserResponse> changePassword(String newPassword);
+
+  /// Re-auth then update password (requires old password).
   Future<void> updatePassword({
-  required String email,
-  required String currentPassword,
-  required String newPassword,
-});
+    required String email,
+    required String currentPassword,
+    required String newPassword,
+  });
 }
 
 class AuthRepository implements IAuthRepository {
@@ -38,7 +43,10 @@ class AuthRepository implements IAuthRepository {
     );
 
     await saveLastLoginEmail(email);
+
+    // Keep this: ensures DB rows exist right after login.
     await ensureUserDefaults();
+
     return res;
   }
 
@@ -47,8 +55,14 @@ class AuthRepository implements IAuthRepository {
     final user = _client.auth.currentUser;
     if (user == null) return;
 
-    await _client.from('user_preferences').upsert({'user_id': user.id});
-    await _client.from('user_profile').upsert({'user_id': user.id});
+    // Explicit onConflict makes behavior stable/obvious.
+    await _client.from('user_preferences').upsert({
+      'user_id': user.id,
+    }, onConflict: 'user_id');
+
+    await _client.from('user_profile').upsert({
+      'user_id': user.id,
+    }, onConflict: 'user_id');
   }
 
   @override
@@ -85,7 +99,6 @@ class AuthRepository implements IAuthRepository {
 
     try {
       final res = await _client.auth.updateUser(UserAttributes(email: email));
-
       await _localStorage.setLastLoginEmail(email);
       return res;
     } on AuthException catch (e) {
@@ -112,16 +125,18 @@ class AuthRepository implements IAuthRepository {
     required String currentPassword,
     required String newPassword,
   }) async {
-  // 1) re-auth
-    await _client.auth.signInWithPassword(
-      email: email,
-      password: currentPassword,
-    );
+    final e = email.trim();
+    final cur = currentPassword;
+    final next = newPassword;
 
-  // 2) update password
-    await _client.auth.updateUser(
-      UserAttributes(password: newPassword),
-    );
+    if (e.isEmpty) throw Exception('Email cannot be empty');
+    if (cur.isEmpty) throw Exception('Current password cannot be empty');
+    if (next.trim().isEmpty) throw Exception('New password cannot be empty');
+
+    // 1) re-auth (will refresh session)
+    await _client.auth.signInWithPassword(email: e, password: cur);
+
+    // 2) update password
+    await _client.auth.updateUser(UserAttributes(password: next));
   }
-
 }

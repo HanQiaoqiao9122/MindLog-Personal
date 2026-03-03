@@ -13,7 +13,7 @@ class SignupHeader extends StatelessWidget {
         ),
         const SizedBox(height: 24),
         const Text(
-          'MindLog',
+          'SignuP',
           style: TextStyle(
             fontSize: 36,
             fontFamily: 'GoogleSans',

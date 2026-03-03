@@ -24,6 +24,7 @@ abstract class IAuthRepository {
   required String currentPassword,
   required String newPassword,
 });
+
 }
 
 class AuthRepository implements IAuthRepository {
@@ -57,6 +58,9 @@ class AuthRepository implements IAuthRepository {
     if (v.isEmpty) return;
     await _localStorage.setLastLoginEmail(v);
   }
+  Future<void> clearLastLoginEmail() async {
+  await _localStorage.setLastLoginEmail('');
+}
 
   @override
   Future<void> signOut() async {

@@ -1,9 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../../../data/repositories/auth_repository.dart';
+import '../../../data/repositories/user_profile_repository.dart';
 
 class LoginViewModel extends ChangeNotifier {
-  final IAuthRepository _repository;
+  final IAuthRepository _authRepository;
+  final IUserProfileRepository _userProfileRepository;
 
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
@@ -12,53 +16,139 @@ class LoginViewModel extends ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
 
-  LoginViewModel({IAuthRepository? repository})
-    : _repository = repository ?? AuthRepository() {
+  String? _avatarUrl;
+  String? _nickName;
+
+  VoidCallback? _profileListenerDisposer;
+
+  LoginViewModel({
+    IAuthRepository? authRepository,
+    IUserProfileRepository? userProfileRepository,
+  })  : _authRepository = authRepository ?? AuthRepository(),
+        _userProfileRepository = userProfileRepository ?? UserProfileRepository() {
     _init();
   }
 
+  // ======= getters =======
   User? get user => _user;
-  bool get isAuthenticated => _user != null;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
-  void _init() {
-    _user = _repository.currentUser;
-    _loadLastLoginEmail();
-    notifyListeners();
+  String? get avatarUrl => _avatarUrl;
+  String? get nickName => _nickName;
 
-    _repository.authStateChanges.listen((state) {
+  String get email => emailController.text.trim();
+
+  String get displayName {
+    final nick = _nickName?.trim();
+    if (nick != null && nick.isNotEmpty) return nick;
+
+    final e = email;
+    if (e.isEmpty) return 'Welcome back';
+    final idx = e.indexOf('@');
+    return idx > 0 ? e.substring(0, idx) : e;
+  }
+
+  // ======= lifecycle =======
+  void _init() {
+    _user = _authRepository.currentUser;
+
+
+    _loadLastLoginEmail();
+
+
+    if (_user != null) {
+      _loadProfileAndAvatar();
+      _bindProfileNotifier();
+    }
+
+
+    _authRepository.authStateChanges.listen((state) async {
       _user = state.session?.user;
+
+      if (_user != null) {
+        await _loadProfileAndAvatar();
+        _bindProfileNotifier();
+      } else {
+
+        _nickName = null;
+        _avatarUrl = null;
+      }
+
       notifyListeners();
     });
   }
 
+  void _bindProfileNotifier() {
+
+    if (_profileListenerDisposer != null) return;
+
+    void listener() {
+      _syncFromProfileNotifier();
+    }
+
+    _userProfileRepository.profileNotifier.addListener(listener);
+    _profileListenerDisposer = () {
+      _userProfileRepository.profileNotifier.removeListener(listener);
+    };
+  }
+
   Future<void> _loadLastLoginEmail() async {
-  try {
-    final lastEmail = await _repository.getLastLoginEmail();
-    if (lastEmail != null && lastEmail.trim().isNotEmpty) {
-      emailController.text = lastEmail;
-      // password remain empty
+    try {
+      final lastEmail = await _authRepository.getLastLoginEmail();
+      if (lastEmail != null && lastEmail.trim().isNotEmpty) {
+        emailController.text = lastEmail.trim();
+        notifyListeners();
+      }
+    } catch (_) {
+      // ignore
+    }
+  }
+
+  Future<void> _loadProfileAndAvatar() async {
+    try {
+
+      await _userProfileRepository.load();
+      _syncFromProfileNotifier();
+
+      final url = await _userProfileRepository.getAvatarSignedUrl();
+      final normalized = (url != null && url.isNotEmpty) ? url : null;
+      if (_avatarUrl != normalized) {
+        _avatarUrl = normalized;
+        notifyListeners();
+      }
+    } catch (_) {
+
+    }
+  }
+
+  void _syncFromProfileNotifier() {
+    final profile = _userProfileRepository.profileNotifier.value;
+    final nick = profile?.nickname?.trim();
+    if (_nickName != nick) {
+      _nickName = nick;
       notifyListeners();
     }
-  } catch (_) {
-    // Ignore errors silently
   }
-}
 
+  // ======= actions =======
   Future<void> login(VoidCallback onSuccess) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
-      final email = emailController.text.trim();
-      final password = passwordController.text.trim();
+      final e = emailController.text.trim();
+      final p = passwordController.text.trim();
 
-      await _repository.signIn(email, password);
-      await _repository.saveLastLoginEmail(email);
+      if (e.isEmpty) throw Exception('Email is empty');
+      if (p.isEmpty) throw Exception('Password is empty');
+
+      await _authRepository.signIn(e, p);
+      await _authRepository.saveLastLoginEmail(e);
+
+
       onSuccess();
-
     } catch (e) {
       _errorMessage = e.toString();
     } finally {
@@ -67,12 +157,15 @@ class LoginViewModel extends ChangeNotifier {
     }
   }
 
-  Future<void> signOut() async {
-    await _repository.signOut();
+  void clearPassword() {
+    passwordController.clear();
+    notifyListeners();
   }
+  
 
   @override
   void dispose() {
+    _profileListenerDisposer?.call();
     emailController.dispose();
     passwordController.dispose();
     super.dispose();

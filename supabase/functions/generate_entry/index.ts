@@ -1,141 +1,140 @@
-console.log("GEN_ENTRY_VERSION = v2026-03-01-DUALMODE");
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { corsHeaders, json } from "../_shared/cors.ts";
-import { tryExtractBearer, getUserIdFromJwt } from "../_shared/auth.ts";
-import { callOpenAIJson } from "../_shared/openai.ts";
-import { buildEntrySystemPrompt, buildEntryUserPrompt } from "../_shared/prompts/entry_prompt.ts";
+// supabase/functions/generate_entry/index.ts
+import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
-import type { ReqBodyDirect, StructuredEntry, WebhookPayload } from "./types.ts";
-import { fetchDiaryById, updateDiaryAfterGen } from "./db.ts";
+type DbWebhookPayload = {
+  type?: string;
+  table?: string;
+  schema?: string;
+  record?: any;
+  eventType?: string;
+  data?: any;
+};
 
-function validateStructured(x: any): StructuredEntry {
-  if (
-    typeof x?.title !== "string" ||
-    typeof x?.daily_summary !== "string" ||
-    !Array.isArray(x?.key_moments) ||
-    typeof x?.reflection !== "string"
-  ) {
-    throw new Error("OpenAI JSON missing required fields");
-  }
+const json = (data: unknown, status = 200) => 
+  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
 
-  return {
-    title: x.title,
-    daily_summary: x.daily_summary,
-    key_moments: x.key_moments.filter((k: any) => typeof k === "string").slice(0, 7),
-    reflection: x.reflection,
-  };
-}
-
-async function generateStructured(params: {
-  rawText: string;
-  recentContext?: string;
-  attempt?: 1 | 2 | 3;
-}): Promise<StructuredEntry> {
-  const system = buildEntrySystemPrompt();
-  const user = buildEntryUserPrompt({
-    rawText: params.rawText,
-    recentContext: params.recentContext,
-    attempt: params.attempt ?? 1,
-  });
-
-  const parsed = await callOpenAIJson<any>({
-    system,
-    user,
-    temperature: 0.4,
-  });
-
-  return validateStructured(parsed);
-}
+const pickRecord = (p: DbWebhookPayload) => p.record ?? p.data?.record ?? p.data?.new ?? null;
+const pickEventType = (p: DbWebhookPayload) => (p.type ?? p.eventType ?? p.data?.type ?? "").toUpperCase();
 
 serve(async (req) => {
-  // CORS
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  // 1. Security Check: Custom Webhook Secret
+  const webhookSecret = Deno.env.get("WEBHOOK_SECRET");
+  
+  // 尝试从 x-webhook-secret 或 Authorization 获取
+  let requestSecret = req.headers.get("x-webhook-secret") || 
+                      req.headers.get("Authorization")?.replace("Bearer ", "");
+
+if (!webhookSecret || requestSecret !== webhookSecret) {
+  // 打印出收到的长度或前后字符，方便对比
+  console.error(`Secret Mismatch! Expected: ${webhookSecret?.length} chars, Received: ${requestSecret?.length} chars`);
+  return json({ error: "Unauthorized access" }, 401);
+}
+
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
+  let payload: DbWebhookPayload;
   try {
-    const jwt = tryExtractBearer(req);
-    const payload = await req.json();
+    payload = await req.json();
+  } catch {
+    return json({ error: "Invalid JSON body" }, 400);
+  }
 
-    // =========================
-    // Mode A: Webhook (no JWT)
-    // =========================
-    if (!jwt) {
-      const wh = payload as WebhookPayload;
-      const record = wh.record;
+  const eventType = pickEventType(payload);
+  const table = payload.table ?? payload.data?.table ?? "";
+  const schema = payload.schema ?? payload.data?.schema ?? "";
+  const record = pickRecord(payload);
 
-      if (!record?.id || !record?.user_id) {
-        return json({ ok: false, error: "Webhook missing record.id or record.user_id" }, 400);
-      }
+  // 2. Strict Table & Event Filtering
+  if (schema !== "public" || table !== "diaries") {
+    return json({ ok: true, skipped: true, reason: "Target restricted to public.diaries" });
+  }
 
-      // ✅ 防止死循环：只处理触发状态
-      if (record.status !== "raw_draft" && record.status !== "need_regenerate") {
-        return json({ ok: true, mode: "webhook", ignored: true, reason: "status not trigger" });
-      }
+  if (eventType !== "INSERT" && eventType !== "UPDATE") {
+    return json({ ok: true, skipped: true, reason: "Event not handled" });
+  }
 
-      const entryId = record.id;
-      const userId = record.user_id;
+  const diaryId = record?.id;
+  const rawContent = record?.content;
+  const currentStatus = record?.status;
 
-      // webhook 里我们优先用 record.content
-      const rawText = (record.content ?? "").trim();
-      if (!rawText) {
-        return json({ ok: true, mode: "webhook", ignored: true, reason: "empty content" });
-      }
+  if (!diaryId) return json({ error: "Missing record.id" }, 400);
 
-      const structured = await generateStructured({ rawText });
+  // 3. Status Filtering: Prevent Infinite Loops
+  // 仅在 raw_draft (初次录入) 或 regenerate (手动重试) 时处理 [cite: 157, 189]
+  if (currentStatus !== 'raw_draft' && currentStatus !== 'regenerate') {
+    return json({ ok: true, skipped: true, reason: "Processing not required for current status" });
+  }
 
-      const updated = await updateDiaryAfterGen({
-        entryId,
-        userId,
-        structured,
-      });
+  // 4. Raw Content Validation
+  if (!rawContent || typeof rawContent !== "string" || !rawContent.trim()) {
+    return json({ ok: true, skipped: true, reason: "No content available for AI processing" });
+  }
 
-      return json({ ok: true, mode: "webhook", entry_id: entryId, updated });
-    }
+  const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
+  if (!OPENAI_API_KEY) return json({ error: "AI service configuration missing" }, 500);
 
-    // =========================
-    // Mode B: Direct call (JWT)
-    // =========================
-    const body = payload as ReqBodyDirect;
-
-    if (!body.entry_id) return json({ ok: false, error: "entry_id is required" }, 400);
-
-    const userId = await getUserIdFromJwt(jwt);
-
-    // ✅ 更安全：优先从 DB 读 diaries.content；前端 raw_text 只当兜底
-    const diary = await fetchDiaryById({ entryId: body.entry_id, userId });
-    if (!diary) return json({ ok: false, error: "Diary not found" }, 404);
-
-    const rawText = ((diary.content as string) || body.raw_text || "").trim();
-    if (!rawText) return json({ ok: false, error: "raw_text is empty" }, 400);
-
-    // ✅ attempt 默认 1，仅用于“重试思路不同”
-    const attempt: 1 | 2 | 3 = body.attempt ?? 1;
-    if (![1, 2, 3].includes(attempt)) {
-      return json({ ok: false, error: "attempt must be 1|2|3" }, 400);
-    }
-
-    // ✅ 次数限制：diaries.ai_count >= 3 就不再允许更高 attempt
-    const currentCount = Number(diary.ai_count ?? 0);
-    if (currentCount >= 3 && attempt > currentCount) {
-      return json({ ok: false, error: "AI retries exceeded (max 3)" }, 400);
-    }
-
-    const structured = await generateStructured({
-      rawText,
-      recentContext: body.recent_context,
-      attempt,
+  try {
+    const aiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${OPENAI_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "gpt-4o",
+        messages: [
+          {
+            role: "system",
+            content: "You are a professional journaling assistant for MindLog. Transform the user's raw thoughts into a structured JSON diary entry with the following keys: 'title', 'summary', 'key_moments' (array), 'emotional_snapshot', and 'reflection'."
+          },
+          { role: "user", content: rawContent }
+        ],
+        response_format: { type: "json_object" }
+      }),
     });
 
-    const updated = await updateDiaryAfterGen({
-      entryId: body.entry_id,
-      userId,
-      structured,
-      attempt: Math.max(currentCount, attempt),
-    });
+    if (!aiResponse.ok) {
+      const errorData = await aiResponse.json();
+      console.error("OpenAI API Error:", errorData);
+      return json({ error: "AI processing failed at provider", detail: errorData }, 500);
+    }
 
-    return json({ ok: true, mode: "direct", entry_id: body.entry_id, structured, updated });
-  } catch (e) {
-    return json({ ok: false, error: (e as Error).message ?? "Unknown error" }, 500);
+    const aiResult = await aiResponse.json();
+    const rawAiContent = aiResult?.choices?.[0]?.message?.content;
+
+    if (!rawAiContent) {
+      return json({ error: "AI returned empty content" }, 500);
+    }
+
+    // 5. Parse AI Response to satisfy DB Check Constraint
+    const structuredData = JSON.parse(rawAiContent);
+
+    // 6. DB Update with Service Role
+    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    
+    // 更新字段必须包含 title 和 generated_body 以通过数据库 CHECK 约束
+    const { error } = await supabase
+      .from("diaries")
+      .update({
+        title: structuredData.title || "Untitled Entry", // 满足 title IS NOT NULL
+        generated_body: structuredData.summary || "",   // 满足 generated_body IS NOT NULL
+        content: rawAiContent,                         // 存储完整结构化 JSON 
+        status: "need_review",                         // 状态流转 [cite: 113, 114]
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", diaryId);
+
+    if (error) {
+      console.error("DB Update Error:", error.message);
+      throw error;
+    }
+
+    return json({ ok: true, diaryId, status: "need_review" });
+
+  } catch (err) {
+    console.error("Pipeline Failure:", err.message);
+    return json({ error: "Internal processing error", detail: err.message }, 500);
   }
 });

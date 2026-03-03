@@ -49,4 +49,5 @@ class LocalStorageService implements ILocalStorageService {
     if (email == null || email.trim().isEmpty) return null;
     return email;
   }
+  
 }

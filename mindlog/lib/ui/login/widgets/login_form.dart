@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../view_models/login_view_model.dart';
+import 'package:go_router/go_router.dart';
 
 class LoginForm extends StatelessWidget {
   final LoginViewModel viewModel;
@@ -100,6 +101,23 @@ class LoginForm extends StatelessWidget {
                   ),
                 ],
               ),
+          ),
+        ),
+
+        const SizedBox(height: 48),
+
+        TextButton(
+          onPressed: (){
+            viewModel.clearPassword();
+            context.go('/signup');
+          },
+          child: const Text(
+            'Don\'t have an account? Sign up',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF94A3B8),
+            ),
           ),
         ),
       ],

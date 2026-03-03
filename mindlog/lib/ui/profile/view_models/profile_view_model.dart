@@ -1,13 +1,10 @@
 import 'package:flutter/material.dart';
+
+import '../../../data/model/user_preferences.dart'
+    show UserPreferences, AiTone, WritingStyle, FocusArea, HandleUnclear, InsightDepth;
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/user_profile_repository.dart';
 import '../../../data/repositories/user_preferences_repository.dart';
-
-enum WritingTone { neutral, empathetic, analytical, enthusiastic }
-enum WritingStyle { betterSelf, firstPerson, observer }
-enum FocusArea { events, emotions, growth, gratitude, tasks }
-enum HandleUnclearDetails { askMe, makeInference, leaveBlank }
-enum InsightsSetting { summaryOnly, identifyPatterns, growthGuidance }
 
 class ProfileViewModel extends ChangeNotifier {
   ProfileViewModel({
@@ -33,11 +30,11 @@ class ProfileViewModel extends ChangeNotifier {
   bool _isLoadingPreferences = false;
 
   // ===== Preferences (UI state) =====
-  WritingTone _writingTone = WritingTone.neutral;
-  WritingStyle _writingStyle = WritingStyle.betterSelf;
+  AiTone _aiTone = AiTone.neutral;
+  WritingStyle _writingStyle = WritingStyle.likeMyself;
   final Set<FocusArea> _focusAreas = {FocusArea.events, FocusArea.emotions};
-  HandleUnclearDetails _handleUnclearDetails = HandleUnclearDetails.askMe;
-  InsightsSetting _insightsSetting = InsightsSetting.identifyPatterns;
+  HandleUnclear _handleUnclear = HandleUnclear.lightlyFillGaps;
+  InsightDepth _insightDepth = InsightDepth.plusPatterns;
 
   // ===== Getters =====
   TextEditingController get nicknameController => _nicknameController;
@@ -47,11 +44,11 @@ class ProfileViewModel extends ChangeNotifier {
   bool get isLoadingProfile => _isLoadingProfile;
   bool get isLoadingPreferences => _isLoadingPreferences;
 
-  WritingTone get writingTone => _writingTone;
+  AiTone get aiTone => _aiTone;
   WritingStyle get writingStyle => _writingStyle;
   Set<FocusArea> get focusAreas => _focusAreas;
-  HandleUnclearDetails get handleUnclearDetails => _handleUnclearDetails;
-  InsightsSetting get insightsSetting => _insightsSetting;
+  HandleUnclear get handleUnclear => _handleUnclear;
+  InsightDepth get insightDepth => _insightDepth;
 
   // ===== Init =====
   void _init() {
@@ -142,47 +139,33 @@ class ProfileViewModel extends ChangeNotifier {
     final p = _userPreferencesRepository.preferencesNotifier.value;
     if (p == null) return;
 
-    // 1) tone
-    final tone = _toneFromDb(p.aiTone);
-    if (tone != null) _writingTone = tone;
+    if (p.aiTone != null) _aiTone = p.aiTone!;
+    if (p.writingStyle != null) _writingStyle = p.writingStyle!;
+    if (p.handleUnclear != null) _handleUnclear = p.handleUnclear!;
+    if (p.insightDepth != null) _insightDepth = p.insightDepth!;
 
-    // 2) writing style
-    final style = _styleFromDb(p.writingStyle);
-    if (style != null) _writingStyle = style;
-
-    // 3) handle unclear
-    final unclear = _unclearFromDb(p.handleUnclear);
-    if (unclear != null) _handleUnclearDetails = unclear;
-
-    // 4) emphasis -> focusAreas
-    final emphasis = p.emphasis ?? const <String>[];
+    final list = p.emphasis ?? const <FocusArea>[];
     _focusAreas
       ..clear()
-      ..addAll(emphasis.map(_focusFromDb).whereType<FocusArea>());
-
-    // 5) insight depth
-    final depth = _insightsFromDb(p.insightDepth);
-    if (depth != null) _insightsSetting = depth;
+      ..addAll(list);
 
     notifyListeners();
   }
 
   // ===== UI Actions (also persist) =====
-  Future<void> setWritingTone(WritingTone tone) async {
-    _writingTone = tone;
+  Future<void> setAiTone(AiTone tone) async {
+    _aiTone = tone;
     notifyListeners();
-
     try {
-      await _userPreferencesRepository.update(aiTone: _toneToDb(tone));
+      await _userPreferencesRepository.update(aiTone: tone);
     } catch (_) {}
   }
 
   Future<void> setWritingStyle(WritingStyle style) async {
     _writingStyle = style;
     notifyListeners();
-
     try {
-      await _userPreferencesRepository.update(writingStyle: _styleToDb(style));
+      await _userPreferencesRepository.update(writingStyle: style);
     } catch (_) {}
   }
 
@@ -196,29 +179,28 @@ class ProfileViewModel extends ChangeNotifier {
 
     try {
       await _userPreferencesRepository.update(
-        emphasis: _focusAreas.map(_focusToDb).toList(),
+        focusAreas: _focusAreas.toList(),
       );
     } catch (_) {}
   }
 
-  Future<void> setHandleUnclearDetails(HandleUnclearDetails value) async {
-    _handleUnclearDetails = value;
+  Future<void> setHandleUnclear(HandleUnclear value) async {
+    _handleUnclear = value;
     notifyListeners();
-
     try {
-      await _userPreferencesRepository.update(handleUnclear: _unclearToDb(value));
+      await _userPreferencesRepository.update(handleUnclear: value);
     } catch (_) {}
   }
 
-  Future<void> setInsightsSetting(InsightsSetting value) async {
-    _insightsSetting = value;
+  Future<void> setInsightDepth(InsightDepth value) async {
+    _insightDepth = value;
     notifyListeners();
-
     try {
-      await _userPreferencesRepository.update(insightDepth: _insightsToDb(value));
+      await _userPreferencesRepository.update(insightDepth: value);
     } catch (_) {}
   }
 
+  // ===== Profile actions =====
   void changePassword() {
     debugPrint('Change password tapped');
   }
@@ -226,152 +208,6 @@ class ProfileViewModel extends ChangeNotifier {
   Future<void> saveNickname() async {
     final newNick = _nicknameController.text.trim();
     await _userProfileRepository.updateNickname(newNick);
-  }
-
-  // ===== DB <-> Enum mapping =====
-  // 你 DB 里存的字符串如果和这里不一致，就把下面映射改成你真实的值！
-
-  WritingTone? _toneFromDb(String? v) {
-    switch ((v ?? '').toLowerCase()) {
-      case 'neutral':
-        return WritingTone.neutral;
-      case 'empathetic':
-        return WritingTone.empathetic;
-      case 'analytical':
-        return WritingTone.analytical;
-      case 'enthusiastic':
-        return WritingTone.enthusiastic;
-      default:
-        return null;
-    }
-  }
-
-  String _toneToDb(WritingTone t) {
-    switch (t) {
-      case WritingTone.neutral:
-        return 'neutral';
-      case WritingTone.empathetic:
-        return 'empathetic';
-      case WritingTone.analytical:
-        return 'analytical';
-      case WritingTone.enthusiastic:
-        return 'enthusiastic';
-    }
-  }
-
-  WritingStyle? _styleFromDb(String? v) {
-    switch ((v ?? '').toLowerCase()) {
-      case 'better_self':
-      case 'better':
-      case 'betters':
-      case 'bettersel':
-      case 'betterself':
-        return WritingStyle.betterSelf;
-      case 'first_person':
-      case 'firstperson':
-        return WritingStyle.firstPerson;
-      case 'observer':
-        return WritingStyle.observer;
-      default:
-        return null;
-    }
-  }
-
-  String _styleToDb(WritingStyle s) {
-    switch (s) {
-      case WritingStyle.betterSelf:
-        return 'better_self';
-      case WritingStyle.firstPerson:
-        return 'first_person';
-      case WritingStyle.observer:
-        return 'observer';
-    }
-  }
-
-  HandleUnclearDetails? _unclearFromDb(String? v) {
-    switch ((v ?? '').toLowerCase()) {
-      case 'ask_me':
-      case 'askme':
-        return HandleUnclearDetails.askMe;
-      case 'make_inference':
-      case 'makeinference':
-        return HandleUnclearDetails.makeInference;
-      case 'leave_blank':
-      case 'leaveblank':
-        return HandleUnclearDetails.leaveBlank;
-      default:
-        return null;
-    }
-  }
-
-  String _unclearToDb(HandleUnclearDetails u) {
-    switch (u) {
-      case HandleUnclearDetails.askMe:
-        return 'ask_me';
-      case HandleUnclearDetails.makeInference:
-        return 'make_inference';
-      case HandleUnclearDetails.leaveBlank:
-        return 'leave_blank';
-    }
-  }
-
-  FocusArea? _focusFromDb(String v) {
-    switch (v.toLowerCase()) {
-      case 'events':
-        return FocusArea.events;
-      case 'emotions':
-        return FocusArea.emotions;
-      case 'growth':
-        return FocusArea.growth;
-      case 'gratitude':
-        return FocusArea.gratitude;
-      case 'tasks':
-        return FocusArea.tasks;
-      default:
-        return null;
-    }
-  }
-
-  String _focusToDb(FocusArea a) {
-    switch (a) {
-      case FocusArea.events:
-        return 'events';
-      case FocusArea.emotions:
-        return 'emotions';
-      case FocusArea.growth:
-        return 'growth';
-      case FocusArea.gratitude:
-        return 'gratitude';
-      case FocusArea.tasks:
-        return 'tasks';
-    }
-  }
-
-  InsightsSetting? _insightsFromDb(String? v) {
-    switch ((v ?? '').toLowerCase()) {
-      case 'summary_only':
-      case 'summary':
-        return InsightsSetting.summaryOnly;
-      case 'identify_patterns':
-      case 'patterns':
-        return InsightsSetting.identifyPatterns;
-      case 'growth_guidance':
-      case 'guidance':
-        return InsightsSetting.growthGuidance;
-      default:
-        return null;
-    }
-  }
-
-  String _insightsToDb(InsightsSetting s) {
-    switch (s) {
-      case InsightsSetting.summaryOnly:
-        return 'summary_only';
-      case InsightsSetting.identifyPatterns:
-        return 'identify_patterns';
-      case InsightsSetting.growthGuidance:
-        return 'growth_guidance';
-    }
   }
 
   @override

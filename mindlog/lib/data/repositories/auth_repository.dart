@@ -25,10 +25,11 @@ abstract class IAuthRepository {
 
   /// Re-auth then update password (requires old password).
   Future<void> updatePassword({
-    required String email,
-    required String currentPassword,
-    required String newPassword,
-  });
+  required String email,
+  required String currentPassword,
+  required String newPassword,
+});
+
 }
 
 class AuthRepository implements IAuthRepository {
@@ -71,6 +72,9 @@ class AuthRepository implements IAuthRepository {
     if (v.isEmpty) return;
     await _localStorage.setLastLoginEmail(v);
   }
+  Future<void> clearLastLoginEmail() async {
+  await _localStorage.setLastLoginEmail('');
+}
 
   @override
   Future<void> signOut() async {

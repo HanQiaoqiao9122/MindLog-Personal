@@ -218,6 +218,6 @@ class DetailViewModel extends ChangeNotifier {
 
   String _toPublicUrl(DiaryImage img) {
     const bucket = 'diary-images';
-    return Supabase.instance.client.storage.from(bucket).getPublicUrl(img.storagePath);
+    return Supabase.instance.client.storage.from(bucket).getPublicUrl(img.remotePath);
   }
 }

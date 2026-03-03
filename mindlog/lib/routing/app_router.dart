@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../ui/login/widgets/login_page.dart';
+import '../ui/signup/widgets/signup_page.dart';
+import '../ui/login/widgets/login_back_page.dart';
 import '../ui/timeline/widgets/timeline_page.dart';
 import '../ui/capture/widgets/capture_page.dart';
 import '../ui/insights/widgets/insights_page.dart';
 import '../ui/profile/widgets/profile_page.dart';
 import '../ui/detail/widgets/detail_page.dart';
 import '../ui/core/ui/bottom_nav.dart';
+import '../data/repositories/auth_repository.dart';
 import 'app_view.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -15,14 +18,50 @@ final GlobalKey<NavigatorState> _shellNavigatorKey =
 
 // this is inspired by compass_app from flutter samples
 class AppRouter {
+  static final AuthRepository _auth = AuthRepository();
   static final router = GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: '/login',
+
+    redirect: (context, state) async {
+      final isLoggedIn = _auth.currentUser != null;
+
+      final loc = state.matchedLocation;
+      final isOnLogin = loc == '/login' || loc == '/login_back';
+
+      if (isLoggedIn && isOnLogin) return '/timeline';
+
+      if (!isLoggedIn && loc == '/login') {
+        final lastEmail = await _auth.getLastLoginEmail();
+        if (lastEmail != null && lastEmail.trim().isNotEmpty) {
+          return '/login_back';
+        }
+      }
+
+      if (!isLoggedIn && loc == '/login_back') {
+        final lastEmail = await _auth.getLastLoginEmail();
+        if (lastEmail == null || lastEmail.trim().isEmpty) {
+          return '/login';
+        }
+      }
+
+      return null;
+    },
     routes: [
       GoRoute(
         path: '/login',
         builder: (context, state) =>
             LoginPage(onLoginSuccess: () => context.go('/timeline')),
+      ),
+      GoRoute(
+        path: '/login_back',
+        builder: (context, state) =>
+            LoginBackPage(onLoginSuccess: () => context.go('/timeline')),
+      ),
+      GoRoute(
+        path: '/signup',
+        builder: (context, state) =>
+            SignupPage(onLoginSuccess: () => context.go('/timeline')),
       ),
       GoRoute(
         path: '/capture',
@@ -46,13 +85,12 @@ class AppRouter {
         builder: (context, state) {
           final entry = state.extra;
           if (entry == null) {
-            // 防止误跳转导致崩溃：回到 timeline
             return const Scaffold(
               body: Center(child: Text('No entry provided')),
             );
           }
           return DetailPage(
-            entry: entry as dynamic, // 这里保持最小侵入；你项目里应该是 DiaryEntry
+            entry: entry as dynamic,
             onBack: () => context.pop(),
           );
         },

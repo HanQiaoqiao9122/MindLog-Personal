@@ -344,7 +344,8 @@ class FakeDiaryRepository implements IDiaryRepository {
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       userId: 'fake_user',
       diaryId: diaryId,
-      storagePath: storagePath,
+      //storagePath: storagePath,
+      remotePath:storagePath,
       createdAt: DateTime.now(),
     );
 

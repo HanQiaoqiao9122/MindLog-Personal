@@ -49,37 +49,37 @@ class SignupEmailVerifyViewModel extends ChangeNotifier {
   }
 
   Future<void> verify({
-    required VoidCallback onVerified,
-  }) async {
-    final token = code;
+    required VoidCallback onVerified,})async{}
+  // }) async {
+  //   final token = code;
 
-    if (token.length != 6) {
-      _errorMessage = 'Please enter the 6-digit code.';
-      notifyListeners();
-      return;
-    }
+  //   if (token.length != 6) {
+  //     _errorMessage = 'Please enter the 6-digit code.';
+  //     notifyListeners();
+  //     return;
+  //   }
 
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
+  //   _isLoading = true;
+  //   _errorMessage = null;
+  //   notifyListeners();
 
-    try {
-      await _supabase.auth.verifyOTP(
-        type: OtpType.signup,
-        email: email,
-        token: token,
-      );
+  //   try {
+  //     await _supabase.auth.verifyOTP(
+  //       type: OtpType.signup,
+  //       email: email,
+  //       token: token,
+  //     );
 
-      onVerified();
-    } on AuthException catch (e) {
-      _errorMessage = e.message;
-    } catch (e) {
-      _errorMessage = e.toString();
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
-  }
+  //     onVerified();
+  //   } on AuthException catch (e) {
+  //     _errorMessage = e.message;
+  //   } catch (e) {
+  //     _errorMessage = e.toString();
+  //   } finally {
+  //     _isLoading = false;
+  //     notifyListeners();
+  //   }
+  //}
 
   @override
   void dispose() {

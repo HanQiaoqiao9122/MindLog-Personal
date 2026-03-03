@@ -1,98 +1,133 @@
-// User Preferences
+// lib/data/model/user_preferences.dart
 import 'package:flutter/foundation.dart';
 
-class UserPreferencesOptions {
-  // -----------------------
-  // Writing Tone
-  // -----------------------
-  static const toneNeutral = 'neutral';
-  static const toneEmpathetic = 'empathetic';
-  static const toneAnalytical = 'analytical';
-  static const toneEnthusiastic = 'enthusiastic';
+/// =========================================================
+/// Enums (App strong types) <-> DB string mapping
+/// DB still stores TEXT / TEXT[].
+/// =========================================================
 
-  static const tones = <String>[
-    toneNeutral,
-    toneEmpathetic,
-    toneAnalytical,
-    toneEnthusiastic,
-  ];
+enum AiTone { neutral, empathetic, analytical, enthusiastic }
 
-  // -----------------------
-  // Writing Style
-  // -----------------------
-  static const styleLikeMyself = 'Like myself';
-  static const styleLikeBetterMe = 'Like a better me';
-  static const styleLikeSkilledWriter = 'Like a skilled writer';
-  static const styleLikeRecorder = 'Like a recorder';
+extension AiToneDb on AiTone {
+  String get db => switch (this) {
+    AiTone.neutral => 'neutral',
+    AiTone.empathetic => 'empathetic',
+    AiTone.analytical => 'analytical',
+    AiTone.enthusiastic => 'enthusiastic',
+  };
 
-  static const writingStyles = <String>[
-    styleLikeMyself,
-    styleLikeBetterMe,
-    styleLikeSkilledWriter,
-    styleLikeRecorder,
-  ];
-
-  // -----------------------
-  // Focus Areas / Emphasis (DB column: emphasis)
-  // -----------------------
-  static const emphasisEvents = 'events';
-  static const emphasisEmotions = 'emotions';
-  static const emphasisGratitude = 'gratitude';
-  static const emphasisTasks = 'tasks';
-
-  static const emphasis = <String>[
-    emphasisEvents,
-    emphasisEmotions,
-    emphasisGratitude,
-    emphasisTasks,
-  ];
-
-  // -----------------------
-  // Handle Unclear Details
-  // -----------------------
-  static const unclearUseOnlyWhatISay = 'Use only what I say';
-  static const unclearLightlyFillGaps = 'Lightly fill gaps';
-  static const unclearPolishLikeDiary = 'Polish like a diary';
-
-  static const handleUnclearModes = <String>[
-    unclearUseOnlyWhatISay,
-    unclearLightlyFillGaps,
-    unclearPolishLikeDiary,
-  ];
-
-  // -----------------------
-  // Insight Depth
-  // -----------------------
-  static const depthSummaryOnly = 'summary_only';
-  static const depthPlusPatterns = 'Plus patterns';
-  static const depthPlusSuggestions = 'Plus suggestions';
-
-  static const insightDepths = <String>[
-    depthSummaryOnly,
-    depthPlusPatterns,
-    depthPlusSuggestions,
-  ];
+  static AiTone? fromDb(String? v) {
+    if (v == null) return null;
+    for (final e in AiTone.values) {
+      if (e.db == v) return e;
+    }
+    return null;
+  }
 }
 
+enum WritingStyle { likeMyself, likeBetterMe, likeSkilledWriter, likeRecorder }
+
+extension WritingStyleDb on WritingStyle {
+  /// NOTE: keep EXACT strings to match your current DB values
+  String get db => switch (this) {
+    WritingStyle.likeMyself => 'Like myself',
+    WritingStyle.likeBetterMe => 'Like a better me',
+    WritingStyle.likeSkilledWriter => 'Like a skilled writer',
+    WritingStyle.likeRecorder => 'Like a recorder',
+  };
+
+  static WritingStyle? fromDb(String? v) {
+    if (v == null) return null;
+    for (final e in WritingStyle.values) {
+      if (e.db == v) return e;
+    }
+    return null;
+  }
+}
+
+enum FocusArea { events, emotions, gratitude, tasks }
+
+extension FocusAreaDb on FocusArea {
+  String get db => switch (this) {
+    FocusArea.events => 'events',
+    FocusArea.emotions => 'emotions',
+    FocusArea.gratitude => 'gratitude',
+    FocusArea.tasks => 'tasks',
+  };
+
+  static FocusArea? fromDb(String? v) {
+    if (v == null) return null;
+    for (final e in FocusArea.values) {
+      if (e.db == v) return e;
+    }
+    return null;
+  }
+}
+
+enum HandleUnclear { useOnlyWhatISay, lightlyFillGaps, polishLikeDiary }
+
+extension HandleUnclearDb on HandleUnclear {
+  /// NOTE: keep EXACT strings to match your current DB values
+  String get db => switch (this) {
+    HandleUnclear.useOnlyWhatISay => 'Use only what I say',
+    HandleUnclear.lightlyFillGaps => 'Lightly fill gaps',
+    HandleUnclear.polishLikeDiary => 'Polish like a diary',
+  };
+
+  static HandleUnclear? fromDb(String? v) {
+    if (v == null) return null;
+    for (final e in HandleUnclear.values) {
+      if (e.db == v) return e;
+    }
+    return null;
+  }
+}
+
+enum InsightDepth { summaryOnly, plusPatterns, plusSuggestions }
+
+extension InsightDepthDb on InsightDepth {
+  /// NOTE: keep EXACT strings to match your current DB values
+  String get db => switch (this) {
+    InsightDepth.summaryOnly => 'summary_only',
+    InsightDepth.plusPatterns => 'Plus patterns',
+    InsightDepth.plusSuggestions => 'Plus suggestions',
+  };
+
+  static InsightDepth? fromDb(String? v) {
+    if (v == null) return null;
+    for (final e in InsightDepth.values) {
+      if (e.db == v) return e;
+    }
+    return null;
+  }
+}
+
+/// =========================================================
+/// Options for UI (still useful)
+/// =========================================================
+class UserPreferencesOptions {
+  static const tones = AiTone.values;
+  static const writingStyles = WritingStyle.values;
+  static const focusAreas = FocusArea.values;
+  static const handleUnclearModes = HandleUnclear.values;
+  static const insightDepths = InsightDepth.values;
+}
+
+/// =========================================================
+/// Model
+/// =========================================================
 @immutable
 class UserPreferences {
   final String userId;
 
-  /// writing tone: neutral/empathetic/analytical/enthusiastic
-  final String? aiTone;
+  final AiTone? aiTone;
+  final WritingStyle? writingStyle;
+  final HandleUnclear? handleUnclear;
 
-  /// writing style
-  final String? writingStyle;
+  /// Focus areas (DB column: emphasis text[])
+  final List<FocusArea>? emphasis;
 
-  /// handle unclear details
-  final String? handleUnclear;
-
-  /// focus areas (DB column is `emphasis`)
-  final List<String>? emphasis;
-
-  /// insights settings
-  final String? insightDepth;
-
+  final InsightDepth? insightDepth;
   final DateTime? updatedAt;
 
   const UserPreferences({
@@ -105,31 +140,26 @@ class UserPreferences {
     this.updatedAt,
   });
 
-  /// Product default preferences (used by repository resetToDefault / ensure)
+  /// Product defaults
   static UserPreferences defaultsFor(String userId) {
     return UserPreferences(
       userId: userId,
-      aiTone: UserPreferencesOptions.toneNeutral,
-      writingStyle: UserPreferencesOptions.styleLikeMyself,
-      handleUnclear: UserPreferencesOptions.unclearUseOnlyWhatISay,
-      emphasis: const [
-        UserPreferencesOptions.emphasisEvents,
-        UserPreferencesOptions.emphasisEmotions,
-        UserPreferencesOptions.emphasisTasks,
-      ],
-      insightDepth: UserPreferencesOptions.depthSummaryOnly,
+      aiTone: AiTone.neutral,
+      writingStyle: WritingStyle.likeMyself,
+      handleUnclear: HandleUnclear.useOnlyWhatISay,
+      emphasis: const [FocusArea.events, FocusArea.emotions, FocusArea.tasks],
+      insightDepth: InsightDepth.summaryOnly,
       updatedAt: null,
     ).sanitize();
   }
 
-  /// CopyWith
   UserPreferences copyWith({
     String? userId,
-    String? aiTone,
-    String? writingStyle,
-    String? handleUnclear,
-    List<String>? emphasis,
-    String? insightDepth,
+    AiTone? aiTone,
+    WritingStyle? writingStyle,
+    HandleUnclear? handleUnclear,
+    List<FocusArea>? emphasis,
+    InsightDepth? insightDepth,
     DateTime? updatedAt,
     bool clearAiTone = false,
     bool clearWritingStyle = false,
@@ -154,67 +184,25 @@ class UserPreferences {
     );
   }
 
-  /// validate(): throws if invalid values exist
-  void validate() {
-    if (aiTone != null && !UserPreferencesOptions.tones.contains(aiTone)) {
-      throw ArgumentError('Invalid aiTone: $aiTone');
+  /// With enums, invalid DB values already become null in fromJson.
+  /// Here we just normalize list (dedup + stable order).
+  UserPreferences sanitize() {
+    List<FocusArea>? normalize(List<FocusArea>? v) {
+      if (v == null) return null;
+      final set = <FocusArea>{...v};
+      final list = set.toList()..sort((a, b) => a.db.compareTo(b.db));
+      return list;
     }
-    if (writingStyle != null &&
-        !UserPreferencesOptions.writingStyles.contains(writingStyle)) {
-      throw ArgumentError('Invalid writingStyle: $writingStyle');
-    }
-    if (handleUnclear != null &&
-        !UserPreferencesOptions.handleUnclearModes.contains(handleUnclear)) {
-      throw ArgumentError('Invalid handleUnclear: $handleUnclear');
-    }
-    if (insightDepth != null &&
-        !UserPreferencesOptions.insightDepths.contains(insightDepth)) {
-      throw ArgumentError('Invalid insightDepth: $insightDepth');
-    }
-    if (emphasis != null) {
-      final invalid = emphasis!
-          .where((x) => !UserPreferencesOptions.emphasis.contains(x))
-          .toList();
-      if (invalid.isNotEmpty) {
-        throw ArgumentError('Invalid emphasis/focusAreas: $invalid');
-      }
-    }
+
+    return copyWith(emphasis: normalize(emphasis));
   }
 
-  /// sanitize(): returns a cleaned instance:
-  /// - removes invalid scalar values -> null
-  /// - removes invalid items from emphasis + de-duplicates
-  UserPreferences sanitize() {
-    String? keepOrNull(String? v, List<String> allowed) {
-      if (v == null) return null;
-      return allowed.contains(v) ? v : null;
+  /// Keep validate for debugging / tests if needed
+  void validate() {
+    if (userId.trim().isEmpty) {
+      throw ArgumentError('userId cannot be empty');
     }
-
-    List<String>? cleanList(List<String>? v, List<String> allowed) {
-      if (v == null) return null;
-      final cleaned = <String>{};
-      for (final item in v) {
-        if (allowed.contains(item)) cleaned.add(item);
-      }
-      return cleaned.toList();
-    }
-
-    return copyWith(
-      aiTone: keepOrNull(aiTone, UserPreferencesOptions.tones),
-      writingStyle: keepOrNull(
-        writingStyle,
-        UserPreferencesOptions.writingStyles,
-      ),
-      handleUnclear: keepOrNull(
-        handleUnclear,
-        UserPreferencesOptions.handleUnclearModes,
-      ),
-      insightDepth: keepOrNull(
-        insightDepth,
-        UserPreferencesOptions.insightDepths,
-      ),
-      emphasis: cleanList(emphasis, UserPreferencesOptions.emphasis),
-    );
+    // Enums are inherently valid, only list nullability is relevant.
   }
 
   // -----------------------
@@ -227,49 +215,54 @@ class UserPreferences {
     return null;
   }
 
-  static List<String>? _parseList(dynamic v) {
+  static List<String>? _parseStringList(dynamic v) {
     if (v == null) return null;
     if (v is List) return v.map((e) => e.toString()).toList();
     return null;
   }
 
   factory UserPreferences.fromJson(Map<String, dynamic> json) {
+    final rawEmphasis = _parseStringList(json['emphasis']);
+
     final p = UserPreferences(
       userId: (json['user_id'] as String?) ?? '',
-      aiTone: json['ai_tone'] as String?,
-      writingStyle: json['writing_style'] as String?,
-      handleUnclear: json['handle_unclear'] as String?,
-      emphasis: _parseList(json['emphasis']),
-      insightDepth: json['insight_depth'] as String?,
+      aiTone: AiToneDb.fromDb(json['ai_tone'] as String?),
+      writingStyle: WritingStyleDb.fromDb(json['writing_style'] as String?),
+      handleUnclear: HandleUnclearDb.fromDb(json['handle_unclear'] as String?),
+      emphasis: rawEmphasis
+          ?.map(FocusAreaDb.fromDb)
+          .whereType<FocusArea>()
+          .toList(),
+      insightDepth: InsightDepthDb.fromDb(json['insight_depth'] as String?),
       updatedAt: _parseDateTime(json['updated_at']),
     );
 
-    // Avoid old/dirty DB values crashing UI
     return p.sanitize();
   }
 
+  /// DB payload / cache payload
   Map<String, dynamic> toJson() {
     final safe = sanitize();
     return {
       'user_id': safe.userId,
-      'ai_tone': safe.aiTone,
-      'writing_style': safe.writingStyle,
-      'handle_unclear': safe.handleUnclear,
-      'emphasis': safe.emphasis,
-      'insight_depth': safe.insightDepth,
+      'ai_tone': safe.aiTone?.db,
+      'writing_style': safe.writingStyle?.db,
+      'handle_unclear': safe.handleUnclear?.db,
+      'emphasis': safe.emphasis?.map((e) => e.db).toList(),
+      'insight_depth': safe.insightDepth?.db,
       'updated_at': safe.updatedAt?.toIso8601String(),
     };
   }
 
-  /// Stored into diaries.used_preference when calling AI upsert.
+  /// Stored into diaries.used_preference JSON
   Map<String, dynamic> toUsedPreferenceJson() {
     final safe = sanitize();
     return {
-      'ai_tone': safe.aiTone,
-      'writing_style': safe.writingStyle,
-      'handle_unclear': safe.handleUnclear,
-      'emphasis': safe.emphasis,
-      'insight_depth': safe.insightDepth,
+      'ai_tone': safe.aiTone?.db,
+      'writing_style': safe.writingStyle?.db,
+      'handle_unclear': safe.handleUnclear?.db,
+      'emphasis': safe.emphasis?.map((e) => e.db).toList(),
+      'insight_depth': safe.insightDepth?.db,
     };
   }
 

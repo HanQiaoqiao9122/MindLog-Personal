@@ -9,20 +9,19 @@ import '../model/user_preferences.dart';
 // =========================================================
 abstract class IUserPreferencesRemoteDataSource {
   Future<void> ensureMyPreferencesRow();
-
   Future<UserPreferences?> fetchMyPreferences();
 
   /// Upsert only provided fields (null means "do not change").
   ///
   /// NOTE:
   /// - This API does NOT support clearing fields to NULL.
-  ///   If you need "clear", create a dedicated RPC or dedicated methods.
+  ///   If you need "clear", create dedicated methods/RPC.
   Future<UserPreferences> upsertMyPreferences({
-    String? aiTone,
-    String? writingStyle,
-    String? handleUnclear,
-    List<String>? emphasis, // focus areas in UI (DB column: emphasis)
-    String? insightDepth,
+    AiTone? aiTone,
+    WritingStyle? writingStyle,
+    HandleUnclear? handleUnclear,
+    List<FocusArea>? emphasis, // DB column: emphasis(text[])
+    InsightDepth? insightDepth,
   });
 }
 
@@ -46,13 +45,6 @@ class SupabaseUserPreferencesRemoteDataSource
     return user.id;
   }
 
-  /// Optional light defense:
-  /// - de-dup list
-  /// - keep order not guaranteed
-  ///
-  /// Business validation belongs to:
-  /// - model sanitize/validate
-  /// - DB CHECK constraints
   List<String>? _dedupList(List<String>? v) {
     if (v == null) return null;
     return v.toSet().toList();
@@ -82,8 +74,6 @@ class SupabaseUserPreferencesRemoteDataSource
           .maybeSingle();
 
       if (res == null) return null;
-
-      // fromJson already sanitize() to avoid dirty DB values crashing UI
       return UserPreferences.fromJson(res as Map<String, dynamic>);
     } on PostgrestException catch (e) {
       throw Exception('fetchMyPreferences failed: ${e.message}');
@@ -92,22 +82,22 @@ class SupabaseUserPreferencesRemoteDataSource
 
   @override
   Future<UserPreferences> upsertMyPreferences({
-    String? aiTone,
-    String? writingStyle,
-    String? handleUnclear,
-    List<String>? emphasis,
-    String? insightDepth,
+    AiTone? aiTone,
+    WritingStyle? writingStyle,
+    HandleUnclear? handleUnclear,
+    List<FocusArea>? emphasis,
+    InsightDepth? insightDepth,
   }) async {
     final userId = _requireUserId();
 
-    // Build patch payload: null => do not change
     final payload = <String, dynamic>{
       'user_id': userId,
-      if (aiTone != null) 'ai_tone': aiTone,
-      if (writingStyle != null) 'writing_style': writingStyle,
-      if (handleUnclear != null) 'handle_unclear': handleUnclear,
-      if (emphasis != null) 'emphasis': _dedupList(emphasis),
-      if (insightDepth != null) 'insight_depth': insightDepth,
+      if (aiTone != null) 'ai_tone': aiTone.db,
+      if (writingStyle != null) 'writing_style': writingStyle.db,
+      if (handleUnclear != null) 'handle_unclear': handleUnclear.db,
+      if (emphasis != null)
+        'emphasis': _dedupList(emphasis.map((e) => e.db).toList()),
+      if (insightDepth != null) 'insight_depth': insightDepth.db,
     };
 
     try {

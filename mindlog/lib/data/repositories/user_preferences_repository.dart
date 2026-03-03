@@ -1,4 +1,6 @@
+// lib/data/repositories/user_preferences_repository.dart
 import 'package:flutter/foundation.dart';
+
 import '../model/user_preferences.dart';
 import 'user_preferences_remote_data_source.dart';
 
@@ -16,11 +18,11 @@ abstract class IUserPreferencesRepository {
 
   /// Update preferences (null means "do not change")
   Future<UserPreferences> update({
-    String? aiTone,
-    String? writingStyle,
-    String? handleUnclear,
-    List<String>? focusAreas, // UI term -> model emphasis -> DB emphasis
-    String? insightDepth,
+    AiTone? aiTone,
+    WritingStyle? writingStyle,
+    HandleUnclear? handleUnclear,
+    List<FocusArea>? focusAreas, // UI term -> model emphasis -> DB emphasis
+    InsightDepth? insightDepth,
   });
 
   /// Reset preferences back to product defaults
@@ -72,11 +74,11 @@ class UserPreferencesRepository implements IUserPreferencesRepository {
 
   @override
   Future<UserPreferences> update({
-    String? aiTone,
-    String? writingStyle,
-    String? handleUnclear,
-    List<String>? focusAreas,
-    String? insightDepth,
+    AiTone? aiTone,
+    WritingStyle? writingStyle,
+    HandleUnclear? handleUnclear,
+    List<FocusArea>? focusAreas,
+    InsightDepth? insightDepth,
   }) async {
     final current = await _requireCurrent();
 
@@ -91,7 +93,7 @@ class UserPreferencesRepository implements IUserPreferencesRepository {
         )
         .sanitize();
 
-    // Persist sanitized values (DB column is emphasis)
+    // Persist values (Remote will convert enums -> DB strings)
     final saved = await _remote.upsertMyPreferences(
       aiTone: patched.aiTone,
       writingStyle: patched.writingStyle,

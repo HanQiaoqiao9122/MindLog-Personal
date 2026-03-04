@@ -18,6 +18,7 @@ abstract class IDiaryRemoteDataSource {
     Map<String, dynamic>? structuredData,
   });
 
+  /// (Legacy) App-driven AI generation (should NOT be used in new flow).
   Future<DiaryEntry> upsertWithAI({
     required DateTime entryDate,
     required String content,
@@ -57,6 +58,13 @@ abstract class IDiaryRemoteDataSource {
     required String emoji,
   });
 
+  /// Internally sets diaries.status = 'need_regenerate' for current auth.uid()
+  /// p_clear_previous decides whether to clear title/generated_body before generation.
+  Future<DiaryEntry> requestRegenerate({
+    required DateTime entryDate,
+    bool clearPrevious = false,
+  });
+
   /// Images table operations (DB enforces max 3 per diary)
   Future<DiaryImage> insertDiaryImage({
     required String diaryId,
@@ -67,11 +75,10 @@ abstract class IDiaryRemoteDataSource {
 
   Future<void> deleteDiaryImage({required String imageId});
 
-  /// Delete diary row by entry_date
-  /// (DB should cascade delete diary_images + diary_ai_generations)
+  /// Delete diary row by entry_date (recommend RPC for auth.uid() safety)
   Future<void> deleteDiary({required DateTime entryDate});
 
-  /// NEW: AI generation history (read)
+  /// AI generation history (read)
   Future<List<DiaryAIGeneration>> fetchAIGenerations({required String diaryId});
 }
 
@@ -260,6 +267,27 @@ class SupabaseDiaryDataSource implements IDiaryRemoteDataSource {
   }
 
   @override
+  Future<DiaryEntry> requestRegenerate({
+    required DateTime entryDate,
+    bool clearPrevious = false,
+  }) async {
+    try {
+      final res = await _client.rpc(
+        'request_regenerate',
+        params: {
+          'p_entry_date': _dateOnly(entryDate),
+          'p_clear_previous': clearPrevious,
+        },
+      );
+
+      final row = _asMap(res);
+      return DiaryEntry.fromJson(row);
+    } on PostgrestException catch (e) {
+      throw Exception('RPC request_regenerate failed: ${e.message}');
+    }
+  }
+
+  @override
   Future<DiaryImage> insertDiaryImage({
     required String diaryId,
     required String storagePath,
@@ -306,14 +334,12 @@ class SupabaseDiaryDataSource implements IDiaryRemoteDataSource {
   @override
   Future<void> deleteDiary({required DateTime entryDate}) async {
     try {
-      // delete exactly one day for current user (RLS must allow delete own)
-      await _client
-          .from(DiarySchema.table)
-          .delete()
-          .eq('entry_date', _dateOnly(entryDate))
-          .limit(1);
+      await _client.rpc(
+        'delete_diary',
+        params: {'p_entry_date': _dateOnly(entryDate)},
+      );
     } on PostgrestException catch (e) {
-      throw Exception('Delete diary failed: ${e.message}');
+      throw Exception('RPC delete_diary failed: ${e.message}');
     }
   }
 

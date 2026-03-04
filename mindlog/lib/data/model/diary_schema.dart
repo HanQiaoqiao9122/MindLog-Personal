@@ -1,8 +1,26 @@
 // lib/data/model/diary_schema.dart
+
 class DiarySchema {
   static const table = 'diaries';
 
-  /// Supabase columns (single source of truth)
+  // ----------------------------
+  // Status constants (single source of truth in Dart)
+  // ----------------------------
+  static const statusRawDraft = 'raw_draft';
+  static const statusNeedReview = 'need_review';
+  static const statusNeedRegenerate = 'need_regenerate';
+  static const statusFinal = 'final';
+
+  static const allowedStatuses = <String>{
+    statusRawDraft,
+    statusNeedReview,
+    statusNeedRegenerate,
+    statusFinal,
+  };
+
+  // ----------------------------
+  // Supabase columns (single source of truth)
+  // ----------------------------
   static const fields = <String>[
     'id',
     'user_id',
@@ -25,8 +43,10 @@ class DiarySchema {
   /// Supabase select string
   static String get supabaseSelect => fields.join(',');
 
-  /// SQLite columns (local cache + offline drafts)
-  /// Local-only: is_pending (offline not yet pushed OR online waiting for AI)
+  // ----------------------------
+  // SQLite columns (local cache + offline drafts)
+  // Local-only: is_pending (offline not yet pushed OR online waiting for AI)
+  // ----------------------------
   static const sqliteColumns = <String, String>{
     'id': 'TEXT PRIMARY KEY',
 
@@ -36,6 +56,8 @@ class DiarySchema {
     // single-row-per-day logic & syncing
     'entry_date': 'TEXT NOT NULL', // store as 'YYYY-MM-DD'
     'origin': 'TEXT NOT NULL DEFAULT \'offline\'',
+
+    // Updated: default still raw_draft
     'status': 'TEXT NOT NULL DEFAULT \'raw_draft\'',
 
     // user input

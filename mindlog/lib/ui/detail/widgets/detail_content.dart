@@ -276,7 +276,11 @@ class _TagChip extends StatelessWidget {
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Text(
+<<<<<<< HEAD
         '#$text',
+=======
+        '#$text'.toUpperCase(),
+>>>>>>> c9232d41c2b393932cbfc089d74b3b88e0ca6841
         style: const TextStyle(
           color: Color(0xFF2563EB),
           fontWeight: FontWeight.w900,

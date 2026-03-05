@@ -140,8 +140,4 @@ class SignupForm extends StatelessWidget {
       ),
     );
   }
-<<<<<<< HEAD
 }
-=======
-}
->>>>>>> c9232d41c2b393932cbfc089d74b3b88e0ca6841

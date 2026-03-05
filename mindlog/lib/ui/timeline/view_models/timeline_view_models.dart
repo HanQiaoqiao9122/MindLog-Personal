@@ -8,27 +8,20 @@ class TimelineViewModel extends ChangeNotifier {
   String _searchQuery = '';
   DateTimeRange? _selectedRange;
 
-
   List<DiaryEntry> _allEntries = [];
 
-  TimelineViewModel({IDiaryRepository? repository})
-      : _repository = repository ?? DiaryRepository() {
-
+  TimelineViewModel({required IDiaryRepository repository})
+      : _repository = repository {
     _repository.entriesNotifier.addListener(_onRepositoryChanged);
-
-
     _allEntries = _repository.entriesNotifier.value;
   }
 
   void _onRepositoryChanged() {
-
     _allEntries = _repository.entriesNotifier.value;
     notifyListeners();
   }
 
-  // ===== getter =====
   DateTimeRange? get selectedRange => _selectedRange;
-
 
   List<DiaryEntry> get entries {
     final q = _searchQuery.trim().toLowerCase();
@@ -45,8 +38,6 @@ class TimelineViewModel extends ChangeNotifier {
     }).toList();
   }
 
-
-  // ===== Search =====
   void updateSearchQuery(String query) {
     _searchQuery = query;
     notifyListeners();
@@ -57,7 +48,6 @@ class TimelineViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ===== Calendar =====
   void setSelectedRange(DateTimeRange range) {
     _selectedRange = range;
     notifyListeners();
@@ -68,14 +58,12 @@ class TimelineViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ===== Data =====
   Future<void> fetchEntries() async {
     final list = await _repository.fetchEntries();
     _allEntries = list;
     notifyListeners();
   }
 
-  // ===== Helpers =====
   bool _isInRange(DateTime t, DateTimeRange range) {
     final start = DateTime(range.start.year, range.start.month, range.start.day);
     final endExclusive = DateTime(range.end.year, range.end.month, range.end.day)

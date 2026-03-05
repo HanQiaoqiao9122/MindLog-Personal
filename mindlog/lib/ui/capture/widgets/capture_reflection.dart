@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 import '../view_models/capture_view_model.dart';
-import 'package:provider/provider.dart';
 import 'capture_tags.dart';
 
 class CaptureReflection extends StatelessWidget {

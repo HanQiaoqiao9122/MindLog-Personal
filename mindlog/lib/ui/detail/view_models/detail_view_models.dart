@@ -12,9 +12,9 @@ class DetailViewModel extends ChangeNotifier {
 
   DetailViewModel({
     required DiaryEntry entry,
-    IDiaryRepository? repository,
+    required IDiaryRepository repository,
   })  : _entry = entry,
-        _repository = repository ?? DiaryRepository() {
+      _repository = repository {
     _initControllers();
     fetchImagesIfNeeded();
   }
@@ -218,10 +218,6 @@ class DetailViewModel extends ChangeNotifier {
 
   String _toPublicUrl(DiaryImage img) {
     const bucket = 'diary-images';
-<<<<<<< HEAD
     return Supabase.instance.client.storage.from(bucket).getPublicUrl(img.remotePath);
-=======
-    return Supabase.instance.client.storage.from(bucket).getPublicUrl(img.storagePath);
->>>>>>> c9232d41c2b393932cbfc089d74b3b88e0ca6841
   }
 }

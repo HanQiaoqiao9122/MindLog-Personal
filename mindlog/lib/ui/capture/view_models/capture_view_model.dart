@@ -21,8 +21,8 @@ class CaptureViewModel extends ChangeNotifier {
   ];
   bool isTagSelected(String tag) => _selectedTags.contains(tag);
 
-  CaptureViewModel({IDiaryRepository? repository})
-      : _repository = repository ?? DiaryRepository();
+  CaptureViewModel({required IDiaryRepository repository})
+    : _repository = repository;
 
   CaptureStep _step = CaptureStep.reflection;
   CaptureStep get step => _step;

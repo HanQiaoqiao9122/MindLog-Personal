@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/supabase_service.dart';
-import 'diary_repository.dart';
 
 abstract class IDiaryImageUploader {
      Future<String> uploadDiaryImage({

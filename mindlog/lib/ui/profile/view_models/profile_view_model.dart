@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../data/model/user_preferences.dart'
-    show UserPreferences, AiTone, WritingStyle, FocusArea, HandleUnclear, InsightDepth;
+    show AiTone, WritingStyle, FocusArea, HandleUnclear, InsightDepth;
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/user_profile_repository.dart';
 import '../../../data/repositories/user_preferences_repository.dart';

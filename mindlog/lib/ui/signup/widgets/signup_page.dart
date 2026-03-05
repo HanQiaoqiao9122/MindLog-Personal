@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import '../view_models/signup_view_model.dart';
 import 'signup_form.dart';
 import '../../login/widgets/login_header.dart';

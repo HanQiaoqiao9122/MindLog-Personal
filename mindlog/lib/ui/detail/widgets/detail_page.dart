@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../data/model/diary_entry.dart';
 import '../view_models/detail_view_models.dart';
+import '../../../data/repositories/diary_repository.dart';
 
 import 'detail_header.dart';
 import 'detail_content.dart';
@@ -25,13 +26,21 @@ class DetailPage extends StatefulWidget {
 }
 
 class _DetailPageState extends State<DetailPage> {
-  late final DetailViewModel vm;
+  DetailViewModel? vm;
 
   @override
   void initState() {
     super.initState();
-    vm = DetailViewModel(entry: widget.entry);
-    vm.addListener(_onVmChanged);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final repo = context.read<IDiaryRepository>();
+      final created = DetailViewModel(
+        entry: widget.entry,
+        repository: repo,
+      );
+      created.addListener(_onVmChanged);
+      setState(() => vm = created);
+    });
   }
 
   void _onVmChanged() {
@@ -40,17 +49,23 @@ class _DetailPageState extends State<DetailPage> {
 
   @override
   void dispose() {
-    vm.removeListener(_onVmChanged);
-    vm.dispose();
+    vm?.removeListener(_onVmChanged);
+    vm?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider.value(
-      value: vm,
+    final currentVm = vm;
+    if (currentVm == null) {
+      return const Scaffold(
+        backgroundColor: Colors.white,
+        body: SafeArea(child: Center(child: CircularProgressIndicator())),
+      );
+    }
 
-      // ✅ 关键：必须让下面的 UI 用 Provider “之下”的 context
+    return ChangeNotifierProvider.value(
+      value: currentVm,
       child: Builder(
         builder: (context) {
           return Scaffold(
@@ -66,31 +81,26 @@ class _DetailPageState extends State<DetailPage> {
                         children: [
                           DetailHeader(onBack: widget.onBack),
                           const SizedBox(height: 18),
-
                           const DetailContent(),
-
                           const Divider(height: 24),
-
                           DetailOperate(
-                            onRegenerate: () =>
-                                context.read<DetailViewModel>().regenerateWithAI(),
-                            onViewOriginal: () => _showOriginalBottomSheet(context),
+                            onRegenerate: () => context
+                                .read<DetailViewModel>()
+                                .regenerateWithAI(),
+                            onViewOriginal: () =>
+                                _showOriginalBottomSheet(context),
                           ),
                         ],
                       ),
                     ),
                   ),
-
                   Positioned(
                     left: 0,
                     right: 0,
                     bottom: 18,
                     child: Center(
                       child: DetailPlusFab(
-                        onTap: () {
-                          // 你这里可接：跳转 Capture 页面
-                          // context.push('/capture');
-                        },
+                        onTap: () {},
                       ),
                     ),
                   ),
@@ -136,19 +146,7 @@ class _DetailPageState extends State<DetailPage> {
                   width: double.infinity,
                   child: ElevatedButton(
                     onPressed: () => Navigator.pop(context),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2B7FFF),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                    ),
-                    child: const Text(
-                      'Close',
-                      style: TextStyle(fontWeight: FontWeight.w800),
-                    ),
+                    child: const Text('Close'),
                   ),
                 ),
               ],

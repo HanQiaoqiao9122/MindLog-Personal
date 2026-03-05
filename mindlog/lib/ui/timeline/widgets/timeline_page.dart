@@ -8,61 +8,50 @@ import '../view_models/timeline_view_models.dart';
 import 'timeline_header.dart';
 import 'timeline_entry.dart';
 
-class TimelinePage extends StatefulWidget {
+class TimelinePage extends StatelessWidget {
   const TimelinePage({super.key});
 
   @override
-  State<TimelinePage> createState() => _TimelinePageState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => TimelineViewModel(
+        repository: context.read<IDiaryRepository>(),
+      )..fetchEntries(),
+      child: const _TimelineBody(),
+    );
+  }
 }
 
-class _TimelinePageState extends State<TimelinePage> {
-  late final TimelineViewModel viewModel;
+class _TimelineBody extends StatefulWidget {
+  const _TimelineBody();
+
+  @override
+  State<_TimelineBody> createState() => _TimelineBodyState();
+}
+
+class _TimelineBodyState extends State<_TimelineBody> {
   bool _isSearching = false;
 
   @override
-  void initState() {
-    super.initState();
-    final diaryRepository = context.read<IDiaryRepository>();
-    viewModel = TimelineViewModel(repository: diaryRepository);
-    viewModel.addListener(_onViewModelChanged);
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      viewModel.fetchEntries();
-    });
-  }
-
-  void _onViewModelChanged() {
-    if (mounted) setState(() {});
-  }
-
-  @override
-  void dispose() {
-    viewModel.removeListener(_onViewModelChanged);
-    viewModel.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final viewModel = context.watch<TimelineViewModel>();
+
     return SafeArea(
       child: Column(
         children: [
           TimelineHeader(
             isSearching: _isSearching,
-            onSearchTap: () {
-              setState(() => _isSearching = true);
-            },
+            onSearchTap: () => setState(() => _isSearching = true),
             onCancelSearch: () {
               setState(() => _isSearching = false);
               viewModel.clearSearch();
             },
             onSearchChanged: viewModel.updateSearchQuery,
-            onCalendarTap: _openDateRangePicker,
+            onCalendarTap: () => _openDateRangePicker(context, viewModel),
             onClearCalendar: viewModel.clearSelectedRange,
             hasDateFilter: viewModel.selectedRange != null,
             onProfileTap: () => context.push("/profile"),
           ),
-
           Expanded(
             child: ListView.separated(
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
@@ -70,18 +59,12 @@ class _TimelinePageState extends State<TimelinePage> {
               separatorBuilder: (_, __) => const SizedBox(height: 0),
               itemBuilder: (context, index) {
                 final entry = viewModel.entries[index];
-
                 return TimelineEntry(
                   title: entry.title ?? '',
                   content: entry.content,
                   emoji: entry.emoji,
                   createdAt: entry.createdAt,
-
-                  /// ✅ 跳转方式和 profile 一样：context.push
-                  onTap: () => context.push(
-                    "/detail",
-                    extra: entry,
-                  ),
+                  onTap: () => context.push("/detail", extra: entry),
                 );
               },
             ),
@@ -91,7 +74,10 @@ class _TimelinePageState extends State<TimelinePage> {
     );
   }
 
-  Future<void> _openDateRangePicker() async {
+  Future<void> _openDateRangePicker(
+    BuildContext context,
+    TimelineViewModel viewModel,
+  ) async {
     final now = DateTime.now();
 
     final selected = await showDateRangePicker(
@@ -103,18 +89,6 @@ class _TimelinePageState extends State<TimelinePage> {
             start: now.subtract(const Duration(days: 7)),
             end: now,
           ),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: Color(0xFF2B7FFF),
-              onPrimary: Colors.white,
-              onSurface: Colors.black,
-            ),
-          ),
-          child: child!,
-        );
-      },
     );
 
     if (selected != null) {

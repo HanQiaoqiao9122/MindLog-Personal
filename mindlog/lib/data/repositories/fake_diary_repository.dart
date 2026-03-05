@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../model/diary_entry.dart';
 import '../model/diary_image.dart';
 import 'diary_repository.dart';
+import '../model/diary_ai_generation.dart';
 
 
 class FakeDiaryRepository implements IDiaryRepository {
@@ -372,4 +373,76 @@ class FakeDiaryRepository implements IDiaryRepository {
     await Future.delayed(const Duration(seconds: 1));
     debugPrint('Fake Sync: Success');
   }
+
+
+  @override
+Future<DiaryEntry> createDiary(DiaryCreateInput input) {
+  throw UnimplementedError('createDiary not implemented yet');
+}
+
+@override
+Future<DiaryEntry?> readDiary({required DateTime entryDate}) async {
+  return null; // 或 throw UnimplementedError()
+}
+
+@override
+Future<List<DiaryEntry>> listDiaries() async {
+  return <DiaryEntry>[]; // 或 throw UnimplementedError()
+}
+
+@override
+Future<DiaryEntry> updateDiary({
+  required DateTime entryDate,
+  required DiaryUpdatePatch patch,
+}) {
+  throw UnimplementedError('updateDiary not implemented yet');
+}
+
+@override
+Future<void> deleteDiary({required DateTime entryDate}) async {
+  // do nothing
+}
+
+
+
+@override
+Future<DiaryEntry> updateEmoji({
+  required DateTime entryDate,
+  required String emoji,
+}) {
+  throw UnimplementedError('updateEmoji not implemented yet');
+}
+
+@override
+Future<DiaryEntry> requestRegenerate({
+  required DateTime entryDate,
+  bool clearPrevious = false,
+}) {
+  throw UnimplementedError('requestRegenerate not implemented yet');
+}
+
+
+
+@override
+Future<void> addDiaryImageByDate({
+  required DateTime entryDate,
+  required String localFilePath,
+}) async {}
+
+@override
+Future<void> deletePendingImagesByDate({required DateTime entryDate}) async {}
+
+@override
+void startRealtime() {}
+
+@override
+Future<void> stopRealtime() async {}
+
+@override
+Future<List<DiaryAIGeneration>> fetchAIGenerations({
+  required String diaryId,
+}) async {
+  return <DiaryAIGeneration>[];
+}
+
 }

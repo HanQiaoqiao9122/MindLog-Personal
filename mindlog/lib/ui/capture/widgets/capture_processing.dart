@@ -18,7 +18,11 @@ class _CaptureProcessingState extends State<CaptureProcessing> {
     _started = true;
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await widget.onStart();
+       try {
+    await widget.onStart();
+  } catch (e, st) {
+    debugPrint('CaptureProcessing onStart failed: $e\n$st');
+  }
     });
   }
 

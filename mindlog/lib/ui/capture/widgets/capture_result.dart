@@ -45,8 +45,10 @@ class CaptureResult extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Text(
-                  '“${vm.aiSummary}”',
+                TextField(
+                  controller:vm.resultEditController,
+                  maxLines: null,
+                  minLines: 10,
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
@@ -62,7 +64,7 @@ class CaptureResult extends StatelessWidget {
             width: double.infinity,
             height: 56,
             child: ElevatedButton(
-              onPressed: vm.isLoading ? null : () => vm.saveAndFinish(onSaved),
+              onPressed: vm.isLoading ? null : () => vm.finalizeEditedResult(onSaved),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF155DFC),
                 disabledBackgroundColor:
@@ -96,8 +98,13 @@ class CaptureResult extends StatelessWidget {
           const SizedBox(height: 18),
           Center(
             child: TextButton(
-              onPressed:
-                  (vm.regenLeft > 0 && !vm.isLoading) ? vm.regenerate : null,
+              onPressed: vm.isLoading? null
+                : () {
+                  final count = vm.aiEntry?.aiCount ?? 0;
+                  if (count < 3) {
+                  vm.regenerate(onSaved);
+                  }
+                },
               child: const Text(
                 'Regenerate',
                 style: TextStyle(fontWeight: FontWeight.w900),
@@ -106,7 +113,7 @@ class CaptureResult extends StatelessWidget {
           ),
           Center(
             child: Text(
-              '${vm.regenLeft} REGENERATIONS LEFT',
+              '${vm.aiCount}/3 times',
               style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w900,

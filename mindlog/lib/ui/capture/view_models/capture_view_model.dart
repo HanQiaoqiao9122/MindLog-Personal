@@ -15,35 +15,84 @@ class CaptureViewModel extends ChangeNotifier {
 
   // ---- existing fields you already have ----
   CaptureStep _step = CaptureStep.reflection;
-  CaptureStep get step => _step;
-
-  final TextEditingController reflectionController = TextEditingController();
-
   String? _mood; // your emoji key like 'happy'
-  String? get mood => _mood;
-
+  DateTime? _dateTime;
   final List<String> _tags = [];
-  List<String> get tags => List.unmodifiable(_tags);
-
   final List<XFile> _images = [];
-  List<XFile> get images => List.unmodifiable(_images);
-
   bool _isLoading = false;
-  bool get isLoading => _isLoading;
-
-  // ---- NEW: AI result editing state ----
+    // ---- AI result editing state ----
   DiaryEntry? _aiEntry;
-  DiaryEntry? get aiEntry => _aiEntry;
+  int? _aiCount=0;
 
+//getter
+  CaptureStep get step => _step;
+  String? get mood => _mood;
+  DateTime? get dateTime => _dateTime;
+  List<String> get tags => List.unmodifiable(_tags);
+  List<XFile> get images => List.unmodifiable(_images);
+  bool get isLoading => _isLoading;
+  DiaryEntry? get aiEntry => _aiEntry;
+  int? get aiCount => _aiCount; 
+
+//text controller
+  final TextEditingController reflectionController = TextEditingController();
+  final TextEditingController tagInputController = TextEditingController();
   final TextEditingController resultEditController = TextEditingController();
+//image picker
+  final ImagePicker _picker = ImagePicker();
 
   StreamSubscription? _waitSub; // not required, but keep for cancellation
+
   VoidCallback? _entriesListener;
+
+  final List<String> recommendedTags = const [ '#DailyMoments', '#LifeNotes', '#ExamPrepDiary', ];
+
+  bool isTagSelected(String tag) => _tags.contains(tag);
 
   void goTo(CaptureStep s) {
     _step = s;
     notifyListeners();
   }
+
+  void back() {
+  switch (_step) {
+    case CaptureStep.reflection:
+      // 已经是第一步，不做处理
+      break;
+
+    case CaptureStep.mood:
+      _step = CaptureStep.reflection;
+      break;
+
+    case CaptureStep.processing:
+      // 如果用户返回，取消 AI 等待
+      _disposeWaitListener();
+      _isLoading = false;
+      _step = CaptureStep.mood;
+      break;
+
+    case CaptureStep.result:
+      // 返回编辑 reflection
+      _step = CaptureStep.reflection;
+      break;
+  }
+
+  notifyListeners();
+}
+
+bool get canGoNext {
+  if (_step == CaptureStep.reflection) { 
+    return reflectionController.text.trim().isNotEmpty; 
+  } 
+  if (_step == CaptureStep.mood) return _mood != null; return false;
+  
+} 
+
+void next() {
+  if (!canGoNext) return; 
+  if (_step == CaptureStep.reflection) goTo(CaptureStep.mood); 
+  else if (_step == CaptureStep.mood) goTo(CaptureStep.processing); 
+}
 
   void setMood(String value) {
     _mood = value;
@@ -75,7 +124,7 @@ class CaptureViewModel extends ChangeNotifier {
     final raw = reflectionController.text.trim();
     if (raw.isEmpty) return;
 
-    final entryDate = DateTime.now();
+    final entryDate = _dateOnly(dateTime ?? DateTime.now());
     final emojiKey = (_mood ?? '').trim();
     if (emojiKey.isEmpty) {
       throw StateError('emoji/mood is required before createDiary');
@@ -87,13 +136,13 @@ class CaptureViewModel extends ChangeNotifier {
     try {
       // 1) create (raw draft + enqueue images)
       final imageInputs =
-          _selectedImages.map((x) => DiaryImageInput(cameraPath: x.path)).toList();
+          _images.map((x) => DiaryImageInput(cameraPath: x.path)).toList();
 
       final input = DiaryCreateInput(
         entryDate: entryDate,
         content: raw,
         emoji: emojiKey,
-        tags: _selectedTags.isEmpty ? null : List.unmodifiable(_selectedTags),
+        tags: _tags.isEmpty ? null : List.unmodifiable(_tags),
         structuredData: {
           'mood': emojiKey,
           // 可选：你也可以放别的字段
@@ -102,6 +151,7 @@ class CaptureViewModel extends ChangeNotifier {
       );
 
       await _repository.createDiary(input);
+      await _repository.fetchEntries();
 
       // 2) go processing and wait for AI update
       goTo(CaptureStep.processing);
@@ -118,58 +168,59 @@ class CaptureViewModel extends ChangeNotifier {
     }
   }
 
-  Future<bool> _waitForAIDraft(DateTime entryDate,
-      {required Duration timeout}) async {
-    // 先清理旧监听
+Future<bool> _waitForAIDraft(DateTime entryDate, {required Duration timeout}) async {
+  _disposeWaitListener();
+
+  final completer = Completer<bool>();
+  final deadline = DateTime.now().add(timeout);
+
+  Timer? pollTimer;
+
+  void finish(bool ok) {
+    pollTimer?.cancel();
     _disposeWaitListener();
-
-    final completer = Completer<bool>();
-    final deadline = DateTime.now().add(timeout);
-
-    void check() {
-      final list = _repository.entriesNotifier.value;
-      final e = _findEntryForDate(entryDate, list);
-      if (e == null) return;
-
-      if (_isAIDraftReady(e)) {
-        _aiEntry = e;
-
-        // 把 AI draft 放进可编辑 controller（你 result 页直接用这个）
-        resultEditController.text = (e.generatedBody ?? '').trim();
-
-        goTo(CaptureStep.result);
-
-        _disposeWaitListener();
-        if (!completer.isCompleted) completer.complete(true);
-      }
-    }
-
-    // 先检查一次（可能 webhook 很快已经写回）
-    check();
-
-    // 监听 entriesNotifier（你的 repo realtime 会更新它）
-    _entriesListener = () {
-      // 如果超时了也结束
-      if (DateTime.now().isAfter(deadline)) {
-        _disposeWaitListener();
-        if (!completer.isCompleted) completer.complete(false);
-        return;
-      }
-      check();
-    };
-
-    _repository.entriesNotifier.addListener(_entriesListener!);
-
-    // 再加一个 timeout 保险
-    Future.delayed(timeout).then((_) {
-      if (!completer.isCompleted) {
-        _disposeWaitListener();
-        completer.complete(false);
-      }
-    });
-
-    return completer.future;
+    if (!completer.isCompleted) completer.complete(ok);
   }
+
+  void check() {
+    final list = _repository.entriesNotifier.value;
+    final e = _findEntryForDate(entryDate, list);
+    if (e == null) return;
+
+    if (_isAIDraftReady(e)) {
+      _aiEntry = e;
+      _aiCount = e.aiCount;
+      resultEditController.text = (e.generatedBody ?? '').trim();
+      goTo(CaptureStep.result);
+      finish(true);
+    }
+  }
+
+  // 先检查一次
+  check();
+
+  // ✅ 监听 notifier（realtime/fetch 都会触发）
+  _entriesListener = () {
+    if (DateTime.now().isAfter(deadline)) return finish(false);
+    check();
+  };
+  _repository.entriesNotifier.addListener(_entriesListener!);
+
+  // ✅ 轮询兜底：每 1.5s 拉一次最新 entries（会更新 notifier）
+  pollTimer = Timer.periodic(const Duration(milliseconds: 1500), (_) async {
+    if (DateTime.now().isAfter(deadline)) return finish(false);
+    try {
+      await _repository.fetchEntries();
+    } catch (_) {}
+  });
+
+  // timeout 保险
+  Future.delayed(timeout).then((_) {
+    if (!completer.isCompleted) finish(false);
+  });
+
+  return completer.future;
+}
 
   void _disposeWaitListener() {
     if (_entriesListener != null) {
@@ -207,6 +258,71 @@ class CaptureViewModel extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  Future<void> regenerate (VoidCallback onSaved) async {
+    final e = _aiEntry;
+    if (e == null) return;
+
+
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      // 用 updateDiary 的 finalize action（你的 repo 已实现）
+      await _repository.updateDiary(
+        entryDate: e.entryDate,
+        patch: DiaryUpdatePatch(
+          // title 你可以传 e.title 或者让用户也编辑 title
+          regenerateAI: true,
+          //finalBody: edited,
+        ),
+      );
+
+      onSaved();
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+  Future<void> pickMoreImages() async { 
+    final picked = await _picker.pickMultiImage(); 
+    if (picked.isEmpty) return; 
+    final remain = 9 - _images.length; 
+    if (remain <= 0) return; _images.addAll(picked.take(remain));
+    notifyListeners(); 
+  } 
+  
+  Future<void> pickImages() async { 
+    await pickMoreImages(); 
+    } 
+    
+  void removeImageAt(int index) { 
+    if (index < 0 || index >= _images.length) return; 
+    _images.removeAt(index); notifyListeners(); 
+    } 
+    
+    void toggleTag(String tag) { 
+      if (tags.contains(tag)) { 
+        _tags.remove(tag); 
+      } 
+      else { 
+        _tags.add(tag);
+      } notifyListeners();
+    } 
+    
+    void removeTag(String tag) { 
+      _tags.remove(tag); 
+      notifyListeners(); 
+      } 
+    void addCustomTagFromInput() { 
+      final raw = tagInputController.text.trim(); 
+      if (raw.isEmpty) return; 
+      final normalized = raw.startsWith('#') ? raw : '#$raw'; 
+      if (!_tags.contains(normalized)) { 
+        _tags.add(normalized); 
+      } 
+      tagInputController.clear(); notifyListeners(); 
+    }
 
   @override
   void dispose() {

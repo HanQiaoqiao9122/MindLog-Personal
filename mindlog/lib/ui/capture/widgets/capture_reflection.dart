@@ -11,10 +11,10 @@ class CaptureReflection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<CaptureViewModel>();
-    final tagPreview = vm.selectedTags.isEmpty
+    final tagPreview = vm.tags.isEmpty
     ? 'Tap to add topics and labels...'
-    : vm.selectedTags.join(' ');
-    final hasPhotos = vm.selectedImages.isNotEmpty;
+    : vm.tags.join(' ');
+    final hasPhotos = vm.images.isNotEmpty;
     
 
     return Padding(
@@ -47,18 +47,15 @@ class CaptureReflection extends StatelessWidget {
           ),
 
           const SizedBox(height: 16),
-
-          // ✅ 空状态：显示“Add photos (up to 9)”这一行
-          // ✅ 非空：显示缩略图条 + 最后一格可继续添加
           if (!hasPhotos) ...[
             _RowTile(
               icon: Icons.image_outlined,
-              title: 'Add photos (up to 9)',
+              title: 'Add photos (up to 3)',
               onTap: vm.pickMoreImages,
             ),
           ] else ...[
             _PhotosStrip(
-              images: vm.selectedImages,
+              images: vm.images,
               onAdd: vm.pickMoreImages,
               onRemove: vm.removeImageAt, // 长按删除（可选）
             ),

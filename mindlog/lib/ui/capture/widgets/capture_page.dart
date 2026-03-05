@@ -113,7 +113,7 @@ class CapturePage extends StatelessWidget {
       case CaptureStep.processing:
         return CaptureProcessing(
           key: const ValueKey('processing'),
-          onStart: vm.runAI,
+          onStart: () => vm.submitAndWaitAI(onSaved: onSaved),
         );
       case CaptureStep.result:
         return CaptureResult(

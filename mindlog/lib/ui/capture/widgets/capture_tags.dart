@@ -45,7 +45,7 @@ class CaptureTagsPage extends StatelessWidget {
                     const SizedBox(height: 26),
 
                     // Selected section
-                    if (vm.selectedTags.isNotEmpty) ...[
+                    if (vm.tags.isNotEmpty) ...[
                       const Text(
                         'SELECTED',
                         style: TextStyle(
@@ -59,7 +59,7 @@ class CaptureTagsPage extends StatelessWidget {
                       Wrap(
                         spacing: 10,
                         runSpacing: 10,
-                        children: vm.selectedTags.map((t) {
+                        children: vm.tags.map((t) {
                           return _SelectedChip(
                             text: t,
                             onRemove: () => vm.removeTag(t),

@@ -1,45 +1,44 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import '../../../data/repositories/diary_repository.dart';
 import 'package:image_picker/image_picker.dart';
+import 'dart:async';
+import '../../../data/model/diary_entry.dart';
 
 enum CaptureStep { reflection, mood, processing, result }
 
 class CaptureViewModel extends ChangeNotifier {
   final IDiaryRepository _repository;
-  final ImagePicker _picker = ImagePicker();
-  final List<XFile> _selectedImages = [];
-  List<XFile> get selectedImages => List.unmodifiable(_selectedImages);
-
-  final TextEditingController tagInputController = TextEditingController();
-  final List<String> _selectedTags = [];
-  List<String> get selectedTags => List.unmodifiable(_selectedTags);
-
-  final List<String> recommendedTags = const [
-    '#DailyMoments',
-    '#LifeNotes',
-    '#ExamPrepDiary',
-  ];
-  bool isTagSelected(String tag) => _selectedTags.contains(tag);
 
   CaptureViewModel({required IDiaryRepository repository})
-    : _repository = repository;
+      : _repository = repository;
 
+  // ---- existing fields you already have ----
   CaptureStep _step = CaptureStep.reflection;
   CaptureStep get step => _step;
 
   final TextEditingController reflectionController = TextEditingController();
 
-  String? _mood;
+  String? _mood; // your emoji key like 'happy'
   String? get mood => _mood;
+
+  final List<String> _tags = [];
+  List<String> get tags => List.unmodifiable(_tags);
+
+  final List<XFile> _images = [];
+  List<XFile> get images => List.unmodifiable(_images);
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 
-  String _aiSummary = '';
-  String get aiSummary => _aiSummary;
+  // ---- NEW: AI result editing state ----
+  DiaryEntry? _aiEntry;
+  DiaryEntry? get aiEntry => _aiEntry;
 
-  int _regenLeft = 3;
-  int get regenLeft => _regenLeft;
+  final TextEditingController resultEditController = TextEditingController();
+
+  StreamSubscription? _waitSub; // not required, but keep for cancellation
+  VoidCallback? _entriesListener;
 
   void goTo(CaptureStep s) {
     _step = s;
@@ -51,101 +50,67 @@ class CaptureViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool get canGoNext {
-    if (_step == CaptureStep.reflection) {
-      return reflectionController.text.trim().isNotEmpty;
+  DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  DiaryEntry? _findEntryForDate(DateTime date, List<DiaryEntry> list) {
+    final target = _dateOnly(date);
+    for (final e in list) {
+      if (_dateOnly(e.entryDate) == target) return e;
     }
-    if (_step == CaptureStep.mood) return _mood != null;
-    return false;
+    return null;
   }
 
-  void next() {
-    if (!canGoNext) return;
-    if (_step == CaptureStep.reflection) goTo(CaptureStep.mood);
-    else if (_step == CaptureStep.mood) goTo(CaptureStep.processing);
+  bool _isAIDraftReady(DiaryEntry e) {
+    final gb = (e.generatedBody ?? '').trim();
+    // 你们的 schema 里 isAIDraftReady: status=need_review && hasGeneratedBody
+    // 但为了更稳，这里只要 generatedBody 有值就认为 ready
+    return gb.isNotEmpty || e.status == 'need_review';
   }
 
-  void back() {
-    if (_step == CaptureStep.mood) goTo(CaptureStep.reflection);
-    else if (_step == CaptureStep.result) goTo(CaptureStep.mood);
-  }
-
-  Future<void> runAI() async {
-    if (_isLoading) return;
-    _isLoading = true;
-    notifyListeners();
-
-    try {
-      await Future.delayed(const Duration(seconds: 2));
-      final raw = reflectionController.text.trim();
-      _aiSummary = _polish(raw, _mood);
-      goTo(CaptureStep.result);
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
-  }
-
-  Future<void> regenerate() async {
-    if (_regenLeft <= 0 || _isLoading) return;
-    _regenLeft -= 1;
-    notifyListeners();
-    await runAI();
-  }
-
-  /// ✅ 按你的要求：用 updateReviewEntry() 保存（不消耗 AI 次数）
-  /// ⚠️ updateReviewEntry 需要网络；无网时会抛错，所以这里做了兜底：改存 saveOfflineDraft
-  Future<void> saveAndFinish(VoidCallback onSaved) async {
+  /// ✅ 用户点击提交：创建 diary -> 跳 processing -> 等 webhook 回写 -> 跳 result
+  Future<void> submitAndWaitAI({
+    required VoidCallback onSaved, // 如果你还想在最终完成时回 timeline
+    Duration timeout = const Duration(seconds: 45),
+  }) async {
     final raw = reflectionController.text.trim();
     if (raw.isEmpty) return;
 
+    final entryDate = DateTime.now();
+    final emojiKey = (_mood ?? '').trim();
+    if (emojiKey.isEmpty) {
+      throw StateError('emoji/mood is required before createDiary');
+    }
+
     _isLoading = true;
     notifyListeners();
 
-    final entryDate = DateTime.now();
-    final title = _buildTitle(raw, entryDate);
-
-    final generatedBody = [
-      raw,
-      if (_mood != null) '\n\nMood: $_mood',
-      if (_aiSummary.isNotEmpty) '\n\nAI Summary:\n$_aiSummary',
-    ].join();
-
     try {
-      // 1) 先按你说的：用 updateReviewEntry 保存
-      await _repository.updateReviewEntry(
+      // 1) create (raw draft + enqueue images)
+      final imageInputs =
+          _selectedImages.map((x) => DiaryImageInput(cameraPath: x.path)).toList();
+
+      final input = DiaryCreateInput(
         entryDate: entryDate,
-        title: title,
-        generatedBody: generatedBody,
-        structuredPatch: {
-          if (_mood != null) 'mood': _mood,
-          if (_aiSummary.isNotEmpty) 'aiSummary': _aiSummary,
+        content: raw,
+        emoji: emojiKey,
+        tags: _selectedTags.isEmpty ? null : List.unmodifiable(_selectedTags),
+        structuredData: {
+          'mood': emojiKey,
+          // 可选：你也可以放别的字段
         },
+        images: imageInputs.isEmpty ? null : imageInputs,
       );
 
-      // 2) tags 永远由用户控制：单独 updateTags（符合你们交接规则）
-      //    如果你现在还没想在这里更新 tags，可以注释掉这一段
-      await _repository.updateTags(entryDate: entryDate, tags: _selectedTags);
+      await _repository.createDiary(input);
 
-      onSaved();
-    } catch (e) {
-      debugPrint('updateReviewEntry failed, fallback to offline draft: $e');
+      // 2) go processing and wait for AI update
+      goTo(CaptureStep.processing);
 
-      // 兜底：没网或其它错误，至少把内容存本地，避免丢失
-      try {
-        await _repository.saveOfflineDraft(
-          entryDate: entryDate,
-          content: generatedBody,
-          emoji: '', // 你现在 emoji 字段没做映射，先留空
-          tags: _selectedTags,
-          structuredData: {
-            if (_mood != null) 'mood': _mood,
-            if (_aiSummary.isNotEmpty) 'aiSummary': _aiSummary,
-          },
-        );
-        onSaved();
-      } catch (e2) {
-        debugPrint('Fallback saveOfflineDraft failed: $e2');
+      final ok = await _waitForAIDraft(entryDate, timeout: timeout);
+      if (!ok) {
+        // 超时：你可以选择提示用户“稍后再看”，或继续停留 processing
+        // 这里我保持在 processing，并把 loading 关掉
+        debugPrint('AI draft timeout for $entryDate');
       }
     } finally {
       _isLoading = false;
@@ -153,75 +118,101 @@ class CaptureViewModel extends ChangeNotifier {
     }
   }
 
-  String _buildTitle(String raw, DateTime date) {
-    final firstLine = raw.split('\n').first.trim();
-    if (firstLine.isNotEmpty) return firstLine;
+  Future<bool> _waitForAIDraft(DateTime entryDate,
+      {required Duration timeout}) async {
+    // 先清理旧监听
+    _disposeWaitListener();
 
-    final y = date.year.toString().padLeft(4, '0');
-    final m = date.month.toString().padLeft(2, '0');
-    final d = date.day.toString().padLeft(2, '0');
-    return '$y-$m-$d';
-  }
+    final completer = Completer<bool>();
+    final deadline = DateTime.now().add(timeout);
 
-  String _polish(String raw, String? mood) {
-    if (raw.isEmpty) return '';
-    final moodLine = mood == null ? '' : 'It felt like a "$mood" kind of day. ';
-    final first = raw.split('\n').first.trim();
-    return '$moodLine$first. It\'s worth remembering.';
-  }
+    void check() {
+      final list = _repository.entriesNotifier.value;
+      final e = _findEntryForDate(entryDate, list);
+      if (e == null) return;
 
-  // ✅ 追加选图：不覆盖，最多 9 张
-  Future<void> pickMoreImages() async {
-    final picked = await _picker.pickMultiImage();
-    if (picked.isEmpty) return;
+      if (_isAIDraftReady(e)) {
+        _aiEntry = e;
 
-    final remain = 9 - _selectedImages.length;
-    if (remain <= 0) return;
+        // 把 AI draft 放进可编辑 controller（你 result 页直接用这个）
+        resultEditController.text = (e.generatedBody ?? '').trim();
 
-    _selectedImages.addAll(picked.take(remain));
-    notifyListeners();
-  }
+        goTo(CaptureStep.result);
 
-  Future<void> pickImages() async {
-    await pickMoreImages();
-  }
-
-  void removeImageAt(int index) {
-    if (index < 0 || index >= _selectedImages.length) return;
-    _selectedImages.removeAt(index);
-    notifyListeners();
-  }
-
-  void toggleTag(String tag) {
-    if (_selectedTags.contains(tag)) {
-      _selectedTags.remove(tag);
-    } else {
-      _selectedTags.add(tag);
+        _disposeWaitListener();
+        if (!completer.isCompleted) completer.complete(true);
+      }
     }
-    notifyListeners();
+
+    // 先检查一次（可能 webhook 很快已经写回）
+    check();
+
+    // 监听 entriesNotifier（你的 repo realtime 会更新它）
+    _entriesListener = () {
+      // 如果超时了也结束
+      if (DateTime.now().isAfter(deadline)) {
+        _disposeWaitListener();
+        if (!completer.isCompleted) completer.complete(false);
+        return;
+      }
+      check();
+    };
+
+    _repository.entriesNotifier.addListener(_entriesListener!);
+
+    // 再加一个 timeout 保险
+    Future.delayed(timeout).then((_) {
+      if (!completer.isCompleted) {
+        _disposeWaitListener();
+        completer.complete(false);
+      }
+    });
+
+    return completer.future;
   }
 
-  void removeTag(String tag) {
-    _selectedTags.remove(tag);
-    notifyListeners();
-  }
-
-  void addCustomTagFromInput() {
-    final raw = tagInputController.text.trim();
-    if (raw.isEmpty) return;
-
-    final normalized = raw.startsWith('#') ? raw : '#$raw';
-    if (!_selectedTags.contains(normalized)) {
-      _selectedTags.add(normalized);
+  void _disposeWaitListener() {
+    if (_entriesListener != null) {
+      _repository.entriesNotifier.removeListener(_entriesListener!);
+      _entriesListener = null;
     }
-    tagInputController.clear();
+  }
+
+  /// ✅ 用户在 Result 页编辑后点击保存：写 final_body
+  Future<void> finalizeEditedResult(VoidCallback onFinish) async {
+    final e = _aiEntry;
+    if (e == null) return;
+
+    final edited = resultEditController.text.trim();
+    if (edited.isEmpty) return;
+
+    _isLoading = true;
     notifyListeners();
+
+    try {
+      // 用 updateDiary 的 finalize action（你的 repo 已实现）
+      await _repository.updateDiary(
+        entryDate: e.entryDate,
+        patch: DiaryUpdatePatch(
+          finalize: true,
+          // title 你可以传 e.title 或者让用户也编辑 title
+          title: e.title ?? '',
+          finalBody: edited,
+        ),
+      );
+
+      onFinish();
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
   }
 
   @override
   void dispose() {
+    _disposeWaitListener();
     reflectionController.dispose();
-    tagInputController.dispose();
+    resultEditController.dispose();
     super.dispose();
   }
 }

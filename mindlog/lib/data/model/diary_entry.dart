@@ -1,3 +1,5 @@
+// lib/data/model/diary_entry.dart
+
 class DiaryEntry {
   final String id;
 
@@ -10,7 +12,7 @@ class DiaryEntry {
   /// origin: offline / online
   final String origin;
 
-  /// status: raw_draft / need_review / final
+  /// status: raw_draft / need_review / need_regenerate / final
   final String status;
 
   /// Raw content always saved
@@ -64,21 +66,33 @@ class DiaryEntry {
 
   bool get isFinal => status == 'final';
   bool get isNeedReview => status == 'need_review';
+  bool get isNeedRegenerate => status == 'need_regenerate';
   bool get isRawDraft => status == 'raw_draft';
 
   bool get hasTitle => (title ?? '').trim().isNotEmpty;
   bool get hasGeneratedBody => (generatedBody ?? '').trim().isNotEmpty;
   bool get hasFinalBody => (finalBody ?? '').trim().isNotEmpty;
 
+  /// "Ready to review" means AI draft is available.
+  /// (Edge function should set status=need_review and write title/generatedBody.)
+  bool get isAIDraftReady =>
+      isNeedReview && hasGeneratedBody; // title may be empty in edge failures
+
+  /// "Generating" means we are waiting for edge function.
+  bool get isGenerating => isNeedRegenerate; // explicit action from UI
+
   /// Timeline should show different "last saved context" depending on connectivity.
   /// - Offline (no network): show raw content (what user typed).
   /// - Online (has network): prefer finalized text; fallback to AI draft; fallback to raw.
   String timelineContext({required bool isConnected}) {
     if (!isConnected) return content;
+
     final fb = finalBody?.trim();
     if (fb != null && fb.isNotEmpty) return fb;
+
     final gb = generatedBody?.trim();
     if (gb != null && gb.isNotEmpty) return gb;
+
     return content;
   }
 
@@ -93,7 +107,7 @@ class DiaryEntry {
     return null;
   }
 
-  /// Supabase DATE: "YYYY-MM-DD" -> parse to DateTime
+  /// Supabase DATE: "YYYY-MM-DD" -> parse to DateTime(dateOnly)
   static DateTime _parseEntryDate(dynamic v) {
     final dt = _parseDateTime(v);
     if (dt != null) return DateTime(dt.year, dt.month, dt.day);
@@ -116,8 +130,8 @@ class DiaryEntry {
       entryDate: _parseEntryDate(json['entry_date']),
       origin: (json['origin'] as String?) ?? 'offline',
       status: (json['status'] as String?) ?? 'raw_draft',
-      content: json['content'] as String,
-      emoji: json['emoji'] as String,
+      content: (json['content'] as String?) ?? '',
+      emoji: (json['emoji'] as String?) ?? '🙂',
       tags: _parseTags(json['tags']),
       title: json['title'] as String?,
       generatedBody: json['generated_body'] as String?,

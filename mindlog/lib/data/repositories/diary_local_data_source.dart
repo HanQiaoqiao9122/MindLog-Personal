@@ -32,9 +32,10 @@ abstract class IDiaryLocalDataSource {
   Future<void> deletePendingImagesByDate(DateTime entryDate);
 
   /// Save/upsert one day only (single-row-per-day locally).
-  Future<void> saveEntry(DiaryEntry entry, {bool isPending});
+  Future<void> saveEntry(DiaryEntry entry, {bool? isPending});
 
-  Future<void> saveEntries(List<DiaryEntry> entries);
+  /// Bulk save (cache refresh)
+  Future<void> saveEntries(List<DiaryEntry> entries, {bool? isPending});
 
   Future<void> deleteEntryById(String id);
 
@@ -238,7 +239,6 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
   }
 
   Future<void> _migratePendingImagesToV8(Database db) async {
-    // Ensure table exists
     final tables = await db.rawQuery(
       "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
       [DiarySchema.pendingImagesTable],
@@ -248,7 +248,6 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
       return;
     }
 
-    // If already has v8 columns, no need to migrate
     final cols = await _tableColumns(db, DiarySchema.pendingImagesTable);
     final hasCamera = cols.contains('camera_path');
     final hasRemote = cols.contains('remote_path');
@@ -259,14 +258,11 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
       await db.execute('DROP TABLE IF EXISTS $tmp');
     } catch (_) {}
 
-    // Create tmp table with v8 schema
     final tmpCols = DiarySchema.pendingImagesColumns.entries
         .map((e) => '${e.key} ${e.value}')
         .join(',\n');
     await db.execute('CREATE TABLE $tmp (\n$tmpCols\n)');
 
-    // Copy data from old table (v7 schema: id, entry_date, local_path, created_at)
-    // Any missing columns -> NULL.
     final oldCols = cols.toSet();
     final selectCamera = oldCols.contains('camera_path')
         ? 'camera_path'
@@ -281,7 +277,6 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
       FROM ${DiarySchema.pendingImagesTable}
     ''');
 
-    // Swap tables
     await db.execute('DROP TABLE ${DiarySchema.pendingImagesTable}');
     await db.execute(
       'ALTER TABLE $tmp RENAME TO ${DiarySchema.pendingImagesTable}',
@@ -388,6 +383,27 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
     return result.map(_fromDbRow).toList();
   }
 
+  // ---------- Pending flag helpers ----------
+
+  Future<int?> _getExistingPendingFlagByDate(
+    Database db,
+    DateTime entryDate,
+  ) async {
+    final day = _dateOnlyString(entryDate);
+    final rows = await db.query(
+      DiarySchema.table,
+      columns: const ['is_pending'],
+      where: 'entry_date = ?',
+      whereArgs: [day],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    final v = rows.first['is_pending'];
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    return null;
+  }
+
   // ---------- Mutations ----------
 
   @override
@@ -408,26 +424,50 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
   }
 
   @override
-  Future<void> saveEntry(DiaryEntry entry, {bool isPending = false}) async {
+  Future<void> saveEntry(DiaryEntry entry, {bool? isPending}) async {
     final db = await database;
+
+    // read old pending flag BEFORE deleting
+    final oldFlag = await _getExistingPendingFlagByDate(db, entry.entryDate);
+    final resolvedPending = isPending ?? ((oldFlag ?? 0) == 1);
 
     // single-row-per-day: delete day then insert
     await deleteEntryByDate(entry.entryDate);
 
     await db.insert(
       DiarySchema.table,
-      _toDbRow(entry, isPending: isPending),
+      _toDbRow(entry, isPending: resolvedPending),
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
 
   @override
-  Future<void> saveEntries(List<DiaryEntry> entries) async {
+  Future<void> saveEntries(List<DiaryEntry> entries, {bool? isPending}) async {
     final db = await database;
 
     await db.transaction((txn) async {
       for (final e in entries) {
         final day = _dateOnlyString(e.entryDate);
+
+        // fetch old pending flag for that day (within txn)
+        int old = 0;
+        try {
+          final rows = await txn.query(
+            DiarySchema.table,
+            columns: const ['is_pending'],
+            where: 'entry_date = ?',
+            whereArgs: [day],
+            limit: 1,
+          );
+          if (rows.isNotEmpty) {
+            final v = rows.first['is_pending'];
+            if (v is int) old = v;
+            if (v is num) old = v.toInt();
+          }
+        } catch (_) {}
+
+        final resolvedPending = isPending ?? (old == 1);
+
         await txn.delete(
           DiarySchema.table,
           where: 'entry_date = ?',
@@ -435,7 +475,7 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
         );
         await txn.insert(
           DiarySchema.table,
-          _toDbRow(e, isPending: false),
+          _toDbRow(e, isPending: resolvedPending),
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
       }

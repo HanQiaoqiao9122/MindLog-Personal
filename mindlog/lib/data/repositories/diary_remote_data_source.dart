@@ -6,7 +6,6 @@ import '../model/diary_schema.dart';
 import '../services/supabase_service.dart';
 import '../model/diary_image.dart';
 import '../model/diary_ai_generation.dart';
-import '../model/user_tag_stat.dart';
 
 abstract class IDiaryRemoteDataSource {
   Future<List<DiaryEntry>> fetchEntries();
@@ -82,8 +81,8 @@ abstract class IDiaryRemoteDataSource {
   /// AI generation history (read)
   Future<List<DiaryAIGeneration>> fetchAIGenerations({required String diaryId});
 
-  /// Recommended tags for current user, ordered by usage_count desc.
-  Future<List<UserTagStat>> fetchRecommendedTags();
+  /// Recommended tags for current user, ordered by usage count desc.
+  Future<List<String>> fetchRecommendedTags();
 }
 
 class SupabaseDiaryDataSource implements IDiaryRemoteDataSource {
@@ -369,12 +368,12 @@ class SupabaseDiaryDataSource implements IDiaryRemoteDataSource {
   }
 
   @override
-  Future<List<UserTagStat>> fetchRecommendedTags() async {
+  Future<List<String>> fetchRecommendedTags() async {
     try {
       final res = await _client.rpc('get_my_tag_stats');
 
       return (res as List)
-          .map((e) => UserTagStat.fromJson(Map<String, dynamic>.from(e as Map)))
+          .map((e) => (Map<String, dynamic>.from(e as Map))['tag'] as String)
           .toList();
     } on PostgrestException catch (e) {
       throw Exception('RPC get_my_tag_stats failed: ${e.message}');

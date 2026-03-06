@@ -6,7 +6,6 @@ class SignupEmailVerifyViewModel extends ChangeNotifier {
 
   final String email;
 
-  // store 6 digits
   final List<TextEditingController> codeControllers =
       List.generate(6, (_) => TextEditingController());
 
@@ -18,9 +17,10 @@ class SignupEmailVerifyViewModel extends ChangeNotifier {
 
   SignupEmailVerifyViewModel({required this.email});
 
-  String get code => codeControllers.map((c) => c.text).join();
+  String get code => codeControllers.map((c) => c.text.trim()).join();
 
-  bool get isCodeComplete => code.length == 6 && !code.contains(RegExp(r'\s'));
+  bool get isCodeComplete =>
+      code.length == 6 && !code.contains(RegExp(r'\s'));
 
   void clearError() {
     _errorMessage = null;
@@ -33,9 +33,8 @@ class SignupEmailVerifyViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // For email OTP resend
       await _supabase.auth.resend(
-        type: OtpType.signup,
+        type: OtpType.email,
         email: email,
       );
     } on AuthException catch (e) {
@@ -49,37 +48,37 @@ class SignupEmailVerifyViewModel extends ChangeNotifier {
   }
 
   Future<void> verify({
-    required VoidCallback onVerified,})async{}
-  // }) async {
-  //   final token = code;
+    required VoidCallback onVerified,
+  }) async {
+    final token = code;
 
-  //   if (token.length != 6) {
-  //     _errorMessage = 'Please enter the 6-digit code.';
-  //     notifyListeners();
-  //     return;
-  //   }
+    if (token.length != 6) {
+      _errorMessage = 'Please enter the 6-digit code.';
+      notifyListeners();
+      return;
+    }
 
-  //   _isLoading = true;
-  //   _errorMessage = null;
-  //   notifyListeners();
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
 
-  //   try {
-  //     await _supabase.auth.verifyOTP(
-  //       type: OtpType.signup,
-  //       email: email,
-  //       token: token,
-  //     );
+    try {
+      await _supabase.auth.verifyOTP(
+        type: OtpType.email,
+        email: email,
+        token: token,
+      );
 
-  //     onVerified();
-  //   } on AuthException catch (e) {
-  //     _errorMessage = e.message;
-  //   } catch (e) {
-  //     _errorMessage = e.toString();
-  //   } finally {
-  //     _isLoading = false;
-  //     notifyListeners();
-  //   }
-  //}
+      onVerified();
+    } on AuthException catch (e) {
+      _errorMessage = e.message;
+    } catch (e) {
+      _errorMessage = e.toString();
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
 
   @override
   void dispose() {

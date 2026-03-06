@@ -1,0 +1,97 @@
+import 'package:flutter/material.dart';
+import 'signup_onboarding_avatar.dart';
+import 'signup_onboarding_scaffold.dart';
+
+class SignupOnboardingNicknamePage extends StatefulWidget {
+  final SignupOnboardingData data;
+
+  const SignupOnboardingNicknamePage({
+    super.key,
+    this.data = const SignupOnboardingData(),
+  });
+
+  @override
+  State<SignupOnboardingNicknamePage> createState() =>
+      _SignupOnboardingNicknamePageState();
+}
+
+class _SignupOnboardingNicknamePageState
+    extends State<SignupOnboardingNicknamePage> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.data.nickname ?? '');
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _goNext() {
+    final nextData = widget.data.copyWith(
+      nickname: _controller.text.trim().isEmpty ? null : _controller.text.trim(),
+    );
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SignupOnboardingAvatarPage(data: nextData),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SignupOnboardingScaffold(
+      step: 1,
+      icon: Icons.person_outline,
+      title: 'What should we call you?',
+      subtitle: 'This will personalize your journal experience.',
+      showBack: false,
+      onNext: _goNext,
+      onSkip: _goNext,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'NICKNAME',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.2,
+              color: Color(0xFF94A3B8),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _controller,
+            decoration: InputDecoration(
+              hintText: 'Enter your nickname',
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 18,
+                vertical: 18,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(18),
+                borderSide: const BorderSide(color: Color(0xFFBFDBFE)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(18),
+                borderSide: const BorderSide(
+                  color: Color(0xFF2563EB),
+                  width: 2,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

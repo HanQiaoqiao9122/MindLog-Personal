@@ -18,33 +18,19 @@ class SignupViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// basic email format check (enough for UI)
   bool isValidEmail(String email) {
     final e = email.trim();
     final reg = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
     return reg.hasMatch(e);
   }
 
-  /// you can tune this rule
-  bool isValidPassword(String password) {
-    return password.trim().length >= 6;
-  }
-
-  /// Sign up and trigger email OTP
   Future<void> signUp({
     required VoidCallback onSuccessNavigateToVerify,
   }) async {
     final email = emailController.text.trim();
-    final password = passwordController.text.trim();
 
-    // UI validation here
     if (!isValidEmail(email)) {
       _errorMessage = 'Please enter a valid email address.';
-      notifyListeners();
-      return;
-    }
-    if (!isValidPassword(password)) {
-      _errorMessage = 'Password must be at least 6 characters.';
       notifyListeners();
       return;
     }
@@ -54,10 +40,13 @@ class SignupViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // This will send confirmation/OTP email depending on your Supabase Auth settings.
-      await _supabase.auth.signUp(email: email, password: password);
+      // Email OTP flow
+      // This sends a 6-digit code to the email.
+      await _supabase.auth.signInWithOtp(
+        email: email,
+      );
 
-      // Clear password for safety
+      // password is not used in Email OTP flow
       passwordController.clear();
 
       onSuccessNavigateToVerify();

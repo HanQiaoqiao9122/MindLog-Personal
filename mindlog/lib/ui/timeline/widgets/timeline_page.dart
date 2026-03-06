@@ -61,9 +61,9 @@ class _TimelineBodyState extends State<_TimelineBody> {
                 final entry = viewModel.entries[index];
                 return TimelineEntry(
                   title: entry.title ?? '',
-                  content: entry.content,
+                  content: entry.finalBody ?? '',
                   emoji: entry.emoji,
-                  createdAt: entry.createdAt,
+                  date: entry.entryDate,
                   onTap: () => context.push("/detail", extra: entry),
                 );
               },

@@ -24,19 +24,23 @@ class TimelineViewModel extends ChangeNotifier {
   DateTimeRange? get selectedRange => _selectedRange;
 
   List<DiaryEntry> get entries {
-    final q = _searchQuery.trim().toLowerCase();
+  final q = _searchQuery.trim().toLowerCase();
 
-    return _allEntries.where((entry) {
-      final matchesQuery = q.isEmpty ||
-          (entry.title?.toLowerCase().contains(q) == true) ||
-          entry.content.toLowerCase().contains(q);
+  final filtered = _allEntries.where((entry) {
+    final matchesQuery = q.isEmpty ||
+        (entry.title?.toLowerCase().contains(q) == true) ||
+        entry.content.toLowerCase().contains(q);
 
-      final matchesRange =
-          _selectedRange == null || _isInRange(entry.createdAt, _selectedRange!);
+    final matchesRange =
+        _selectedRange == null || _isInRange(entry.createdAt, _selectedRange!);
 
-      return matchesQuery && matchesRange;
-    }).toList();
-  }
+    return matchesQuery && matchesRange;
+  }).toList();
+
+  filtered.sort((a, b) => b.entryDate.compareTo(a.createdAt));
+
+  return filtered;
+}
 
   void updateSearchQuery(String query) {
     _searchQuery = query;

@@ -5,7 +5,7 @@ class TimelineEntry extends StatelessWidget {
   final String content;
   final String title;
   final String emoji;
-  final DateTime createdAt;
+  final DateTime date;
   final VoidCallback? onTap;
 
   const TimelineEntry({
@@ -13,15 +13,15 @@ class TimelineEntry extends StatelessWidget {
     required this.title,
     required this.content,
     required this.emoji,
-    required this.createdAt,
+    required this.date,
     this.onTap, 
   });
 
   @override
   Widget build(BuildContext context) {
-    final day = createdAt.day;
-    final month = _monthString(createdAt.month);
-    final time = TimeOfDay.fromDateTime(createdAt).format(context);
+    final day = date.day;
+    final month = _monthString(date.month);
+    final time = TimeOfDay.fromDateTime(date).format(context);
     final mood = MoodX.fromKey(emoji).emoji;
 
     return IntrinsicHeight(

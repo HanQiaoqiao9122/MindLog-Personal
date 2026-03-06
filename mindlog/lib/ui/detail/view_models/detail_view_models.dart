@@ -194,27 +194,34 @@ class DetailViewModel extends ChangeNotifier {
   // Images
   // ---------------------------
   Future<void> fetchImagesIfNeeded() async {
-    // local_xxx 通常未同步到云端，取不到远程图片，直接跳过
-    if (_entry.id.startsWith('local_')) return;
+  if (_entry.id.startsWith('local_')) return;
 
-    _isLoadingImages = true;
-    _error = null;
+  _isLoadingImages = true;
+  _error = null;
+  notifyListeners();
+
+  try {
+    final imgs = await _repository.fetchDiaryImages(diaryId: _entry.id);
+
+    const bucket = 'diary-images';
+    final storage = Supabase.instance.client.storage.from(bucket);
+
+    // 生成 signed url（比如 1 小时有效）
+    final urls = await Future.wait(
+      imgs.take(3).map((img) => storage.createSignedUrl(img.remotePath, 60 * 60)),
+    );
+
+    _imageUrls
+      ..clear()
+      ..addAll(urls);
+    
+  } catch (e) {
+    _error = e.toString();
+  } finally {
+    _isLoadingImages = false;
     notifyListeners();
-
-    try {
-      final imgs = await _repository.fetchDiaryImages(diaryId: _entry.id);
-      final urls = imgs.map(_toPublicUrl).toList();
-
-      _imageUrls
-        ..clear()
-        ..addAll(urls.take(3));
-    } catch (e) {
-      _error = e.toString();
-    } finally {
-      _isLoadingImages = false;
-      notifyListeners();
-    }
   }
+}
 
   String _toPublicUrl(DiaryImage img) {
     const bucket = 'diary-images';

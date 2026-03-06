@@ -76,7 +76,7 @@ Widget build(BuildContext context) {
           if (!hasPhotos) ...[
             _RowTile(
               icon: Icons.image_outlined,
-              title: 'Add photos (up to 9)',
+              title: 'Add photos (up to 3)',
               onTap: vm.pickMoreImages,
             ),
           ] else ...[

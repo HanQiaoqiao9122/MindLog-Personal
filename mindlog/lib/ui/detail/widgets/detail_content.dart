@@ -320,7 +320,7 @@ class _ImageTile extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        width: (MediaQuery.of(context).size.width - 24 * 2 - 12) / 2,
+        width: (MediaQuery.of(context).size.width - 24 * 2 - 12 * 2) / 3,
         height: 88,
         color: const Color(0xFFF1F5F9),
         child: Image.network(

@@ -158,6 +158,7 @@ class CaptureViewModel extends ChangeNotifier {
       );
 
       await _repository.createDiary(input);
+      await _repository.syncData();
       await _repository.fetchEntries();
 
       goTo(CaptureStep.processing);
@@ -319,7 +320,7 @@ class CaptureViewModel extends ChangeNotifier {
     final picked = await _picker.pickMultiImage();
     if (picked.isEmpty) return;
 
-    final remain = 9 - _images.length;
+    final remain = 3 - _images.length;
     if (remain <= 0) return;
 
     _images.addAll(picked.take(remain));

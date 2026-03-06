@@ -10,6 +10,7 @@ import 'data/repositories/fake_diary_repository.dart';
 import 'data/repositories/user_profile_repository.dart';
 import 'data/repositories/user_preferences_repository.dart';
 import 'data/repositories/insights_repository.dart';
+import 'data/repositories/diary_image_remote_data_source.dart';
 
 
 void main() async {
@@ -34,6 +35,7 @@ void main() async {
               useFakeData ? FakeDiaryRepository() : DiaryRepository(
                 local: context.read<IDiaryLocalDataSource>(),
                 remote: context.read<IDiaryRemoteDataSource>(),
+                uploader: SupabaseDiaryImageRemoteDataSource(),
               ),
         ),
 

@@ -34,7 +34,8 @@ class _TimelineBodyState extends State<_TimelineBody> {
 
   @override
   Widget build(BuildContext context) {
-    final viewModel = context.watch<TimelineViewModel>();
+    final vm = context.watch<TimelineViewModel>();
+    final list = vm.entries;
 
     return SafeArea(
       child: Column(
@@ -44,26 +45,36 @@ class _TimelineBodyState extends State<_TimelineBody> {
             onSearchTap: () => setState(() => _isSearching = true),
             onCancelSearch: () {
               setState(() => _isSearching = false);
-              viewModel.clearSearch();
+              vm.clearSearch();
             },
-            onSearchChanged: viewModel.updateSearchQuery,
-            onCalendarTap: () => _openDateRangePicker(context, viewModel),
-            onClearCalendar: viewModel.clearSelectedRange,
-            hasDateFilter: viewModel.selectedRange != null,
+            onSearchChanged: vm.updateSearchQuery,
+            onCalendarTap: () => _openDateRangePicker(context, vm),
+            onClearCalendar: vm.clearSelectedRange,
+            hasDateFilter: vm.selectedRange != null,
             onProfileTap: () => context.push("/profile"),
           ),
           Expanded(
             child: ListView.separated(
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-              itemCount: viewModel.entries.length,
+              itemCount: list.length,
               separatorBuilder: (_, __) => const SizedBox(height: 0),
               itemBuilder: (context, index) {
-                final entry = viewModel.entries[index];
+                final entry = list[index];
+
+                // ✅ mimic Detail: "fetch images if needed" (async + cached)
+                // Call without await; VM guards duplicates.
+                vm.fetchImagesIfNeeded(entry);
+
+                final urls = vm.imageUrlsForDiary(entry.id);
+                final loading = vm.isLoadingImagesForDiary(entry.id);
+
                 return TimelineEntry(
                   title: entry.title ?? '',
-                  content: entry.finalBody ?? '',
+                  content: (entry.finalBody ?? entry.generatedBody ?? entry.content).trim(),
                   emoji: entry.emoji,
                   date: entry.entryDate,
+                  imageUrls: urls,
+                  isLoadingImages: loading,
                   onTap: () => context.push("/detail", extra: entry),
                 );
               },

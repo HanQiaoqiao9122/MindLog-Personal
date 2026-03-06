@@ -8,13 +8,19 @@ class TimelineEntry extends StatelessWidget {
   final DateTime date;
   final VoidCallback? onTap;
 
+  // ✅ new: images for this entry (signed urls)
+  final List<String> imageUrls;
+  final bool isLoadingImages;
+
   const TimelineEntry({
     super.key,
     required this.title,
     required this.content,
     required this.emoji,
     required this.date,
-    this.onTap, 
+    this.onTap,
+    this.imageUrls = const [],
+    this.isLoadingImages = false,
   });
 
   @override
@@ -58,7 +64,7 @@ class TimelineEntry extends StatelessWidget {
           // ===== Right card =====
           Expanded(
             child: InkWell(
-              onTap: onTap, 
+              onTap: onTap,
               borderRadius: BorderRadius.circular(20),
               child: Container(
                 margin: const EdgeInsets.all(16),
@@ -91,6 +97,8 @@ class TimelineEntry extends StatelessWidget {
                             children: [
                               Text(
                                 title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
@@ -137,30 +145,75 @@ class TimelineEntry extends StatelessWidget {
 
                     const SizedBox(height: 12),
 
-                    Row(
-                      children: List.generate(3, (index) {
-                        return Container(
-                          margin: const EdgeInsets.only(right: 8),
-                          width: 56,
-                          height: 56,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            image: const DecorationImage(
-                              image: AssetImage(
-                                'assets/images/login/loginimg.png',
-                              ),
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                        );
-                      }),
-                    ),
+                    // ✅ Images row (up to 3) - like detail flow, but smaller
+                    if (isLoadingImages) ...[
+                      Row(
+                        children: List.generate(3, (_) => _thumbSkeleton()),
+                      ),
+                    ] else if (imageUrls.isNotEmpty) ...[
+                      Row(
+                        children: imageUrls.take(3).map((u) {
+                          return _thumbNetwork(u);
+                        }).toList(),
+                      ),
+                    ],
                   ],
                 ),
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _thumbSkeleton() {
+    return Container(
+      margin: const EdgeInsets.only(right: 8),
+      width: 56,
+      height: 56,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        color: const Color(0xFFF1F5F9),
+      ),
+      child: const Center(
+        child: SizedBox(
+          width: 16,
+          height: 16,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      ),
+    );
+  }
+
+  Widget _thumbNetwork(String url) {
+    return Container(
+      margin: const EdgeInsets.only(right: 8),
+      width: 56,
+      height: 56,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        color: const Color(0xFFF1F5F9),
+      ),
+      child: Image.network(
+        url,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) {
+          return const Center(
+            child: Icon(Icons.image_not_supported_rounded, color: Color(0xFF94A3B8)),
+          );
+        },
+        loadingBuilder: (context, child, progress) {
+          if (progress == null) return child;
+          return const Center(
+            child: SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          );
+        },
       ),
     );
   }
@@ -196,8 +249,8 @@ class TimelineEntry extends StatelessWidget {
 
   String _monthString(int month) {
     const months = [
-      'JAN','FEB','MAR','APR','MAY','JUN',
-      'JUL','AUG','SEP','OCT','NOV','DEC'
+      'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
+      'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'
     ];
     return months[month - 1];
   }

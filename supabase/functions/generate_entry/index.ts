@@ -63,7 +63,7 @@ if (!webhookSecret || requestSecret !== webhookSecret) {
 
   // 3. Status Filtering: Prevent Infinite Loops
   // 仅在 raw_draft (初次录入) 或 regenerate (手动重试) 时处理 [cite: 157, 189]
-  if (currentStatus !== 'raw_draft' && currentStatus !== 'regenerate') {
+  if (currentStatus !== 'raw_draft' && currentStatus !== 'request_regenerate') {
     return json({ ok: true, skipped: true, reason: "Processing not required for current status" });
   }
 
@@ -120,7 +120,7 @@ if (!webhookSecret || requestSecret !== webhookSecret) {
       .update({
         title: structuredData.title || "Untitled Entry", // 满足 title IS NOT NULL
         generated_body: structuredData.summary || "",   // 满足 generated_body IS NOT NULL
-        content: rawAiContent,                         // 存储完整结构化 JSON 
+        content: structuredData.summary || "",                         // 存储完整结构化 JSON 
         status: "need_review",                         // 状态流转 [cite: 113, 114]
         updated_at: new Date().toISOString(),
       })

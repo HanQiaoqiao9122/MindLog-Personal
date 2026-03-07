@@ -2,6 +2,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
+
+import '../view_models/signup_onboarding_view_model.dart';
 import 'signup_onboarding_ai_tone.dart';
 import 'signup_onboarding_scaffold.dart';
 
@@ -26,19 +29,57 @@ class _SignupOnboardingAvatarPageState
   @override
   void initState() {
     super.initState();
-    _avatarPath = widget.data.avatarPath;
+
+    final vm = context.read<SignupOnboardingViewModel>();
+    _avatarPath = widget.data.avatarPath ?? vm.avatarPath;
   }
 
   Future<void> _pickImage() async {
+    final vm = context.read<SignupOnboardingViewModel>();
+    if (vm.isLoading) return;
+
     final file = await _picker.pickImage(source: ImageSource.gallery);
     if (file == null) return;
+
     setState(() {
       _avatarPath = file.path;
     });
+
+    vm.setAvatarPath(file.path);
   }
 
-  void _goNext() {
+  Future<void> _goNext() async {
+    final vm = context.read<SignupOnboardingViewModel>();
+
+    vm.setAvatarPath(_avatarPath);
+
+    final ok = await vm.saveAvatar();
+    if (!mounted) return;
+
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(vm.errorMessage ?? 'Failed to save avatar.'),
+        ),
+      );
+      return;
+    }
+
     final nextData = widget.data.copyWith(avatarPath: _avatarPath);
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SignupOnboardingAiTonePage(data: nextData),
+      ),
+    );
+  }
+
+  void _skip() {
+    final vm = context.read<SignupOnboardingViewModel>();
+    vm.setAvatarPath(null);
+
+    final nextData = widget.data.copyWith(avatarPath: null);
 
     Navigator.push(
       context,
@@ -50,14 +91,17 @@ class _SignupOnboardingAvatarPageState
 
   @override
   Widget build(BuildContext context) {
+    final vm = context.watch<SignupOnboardingViewModel>();
+
     return SignupOnboardingScaffold(
       step: 2,
       icon: Icons.image_outlined,
       title: 'Add a profile photo',
       subtitle: 'Upload a custom avatar or keep the default.',
-      onBack: () => Navigator.pop(context),
-      onNext: _goNext,
-      onSkip: _goNext,
+      onBack: vm.isLoading ? null : () => Navigator.pop(context),
+      onNext: vm.isLoading ? () {} : _goNext,
+      onSkip: vm.isLoading ? null : _skip,
+      nextEnabled: !vm.isLoading,
       child: Column(
         children: [
           Container(
@@ -75,7 +119,7 @@ class _SignupOnboardingAvatarPageState
               ],
             ),
             child: ClipOval(
-              child: _avatarPath != null
+              child: _avatarPath != null && _avatarPath!.isNotEmpty
                   ? Image.file(
                       File(_avatarPath!),
                       fit: BoxFit.cover,
@@ -92,7 +136,7 @@ class _SignupOnboardingAvatarPageState
             width: 190,
             height: 56,
             child: OutlinedButton(
-              onPressed: _pickImage,
+              onPressed: vm.isLoading ? null : _pickImage,
               style: OutlinedButton.styleFrom(
                 backgroundColor: Colors.white,
                 side: const BorderSide(color: Color(0xFFE2E8F0)),
@@ -110,6 +154,10 @@ class _SignupOnboardingAvatarPageState
               ),
             ),
           ),
+          if (vm.isLoading) ...[
+            const SizedBox(height: 20),
+            const CircularProgressIndicator(),
+          ],
         ],
       ),
     );

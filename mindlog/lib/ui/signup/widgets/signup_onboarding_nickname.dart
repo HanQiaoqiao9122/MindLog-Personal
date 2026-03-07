@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../view_models/signup_onboarding_view_model.dart';
 import 'signup_onboarding_avatar.dart';
 import 'signup_onboarding_scaffold.dart';
 
@@ -22,7 +25,11 @@ class _SignupOnboardingNicknamePageState
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(text: widget.data.nickname ?? '');
+
+    final vm = context.read<SignupOnboardingViewModel>();
+    final initialNickname = widget.data.nickname ?? vm.nickname ?? '';
+
+    _controller = TextEditingController(text: initialNickname);
   }
 
   @override
@@ -31,10 +38,41 @@ class _SignupOnboardingNicknamePageState
     super.dispose();
   }
 
-  void _goNext() {
+  Future<void> _goNext() async {
+    final vm = context.read<SignupOnboardingViewModel>();
+    final nickname = _controller.text.trim();
+
+    vm.setNickname(nickname);
+
+    final ok = await vm.saveNickname();
+    if (!mounted) return;
+
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(vm.errorMessage ?? 'Failed to save nickname.'),
+        ),
+      );
+      return;
+    }
+
     final nextData = widget.data.copyWith(
-      nickname: _controller.text.trim().isEmpty ? null : _controller.text.trim(),
+      nickname: nickname.isEmpty ? null : nickname,
     );
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SignupOnboardingAvatarPage(data: nextData),
+      ),
+    );
+  }
+
+  void _skip() {
+    final vm = context.read<SignupOnboardingViewModel>();
+    vm.setNickname('');
+
+    final nextData = widget.data.copyWith(nickname: null);
 
     Navigator.push(
       context,
@@ -46,14 +84,17 @@ class _SignupOnboardingNicknamePageState
 
   @override
   Widget build(BuildContext context) {
+    final vm = context.watch<SignupOnboardingViewModel>();
+
     return SignupOnboardingScaffold(
       step: 1,
       icon: Icons.person_outline,
       title: 'What should we call you?',
       subtitle: 'This will personalize your journal experience.',
       showBack: false,
-      onNext: _goNext,
-      onSkip: _goNext,
+      onNext: vm.isLoading ? () {} : _goNext,
+      onSkip: vm.isLoading ? null : _skip,
+      nextEnabled: !vm.isLoading,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -69,6 +110,7 @@ class _SignupOnboardingNicknamePageState
           const SizedBox(height: 8),
           TextField(
             controller: _controller,
+            enabled: !vm.isLoading,
             decoration: InputDecoration(
               hintText: 'Enter your nickname',
               filled: true,
@@ -90,6 +132,10 @@ class _SignupOnboardingNicknamePageState
               ),
             ),
           ),
+          if (vm.isLoading) ...[
+            const SizedBox(height: 16),
+            const Center(child: CircularProgressIndicator()),
+          ],
         ],
       ),
     );

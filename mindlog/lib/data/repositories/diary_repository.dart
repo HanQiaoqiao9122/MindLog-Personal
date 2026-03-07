@@ -213,6 +213,9 @@ abstract class IDiaryRepository {
   });
   Future<void> deleteDiary({required DateTime entryDate});
 
+  /// Query current user's historical tags, ordered by usage count desc.
+  Future<List<String>> fetchRecommendedTags();
+
   // -----------------------
   // Existing API (building blocks / backwards compatible)
   // -----------------------
@@ -783,7 +786,9 @@ class DiaryRepository implements IDiaryRepository {
       await _local.saveEntry(remoteEntry, isPending: false);
       _upsertNotifier(remoteEntry);
       return remoteEntry;
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('saveOfflineDraft remote failed: $e');
+      debugPrint('$st');
       return localDraft;
     }
   }
@@ -830,8 +835,10 @@ class DiaryRepository implements IDiaryRepository {
       await _local.saveEntry(remoteEntry, isPending: false);
       _upsertNotifier(remoteEntry);
       return remoteEntry;
-    } catch (_) {
-      // offline: mark pending so sync can retry (if you implement retry for regenerate)
+    } catch (e, st) {
+      debugPrint('requestRegenerate failed: $e');
+      debugPrint('$st');
+
       await _local.saveEntry(patched, isPending: true);
       _upsertNotifier(patched);
       return patched;
@@ -1086,5 +1093,10 @@ class DiaryRepository implements IDiaryRepository {
       current.insert(0, updated);
     }
     _entries.value = current;
+  }
+
+  @override
+  Future<List<String>> fetchRecommendedTags() {
+    return _remote.fetchRecommendedTags();
   }
 }

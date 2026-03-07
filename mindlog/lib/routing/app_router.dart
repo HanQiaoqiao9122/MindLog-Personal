@@ -91,8 +91,12 @@ class AppRouter {
       GoRoute(
         path: '/signup/verify',
         builder: (context, state) {
-          final email = state.uri.queryParameters['email'] ?? '';
-          return SignupEmailVerifyPage(email: email);
+          final data = state.extra as Map;
+
+          return SignupEmailVerifyPage(
+            email: data['email'],
+            password: data['password'],
+          );
         },
       ),
 

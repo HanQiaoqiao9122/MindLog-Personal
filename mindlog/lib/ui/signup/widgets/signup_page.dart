@@ -52,13 +52,21 @@ class _SignupPageState extends State<SignupPage> {
               SignupForm(
                 viewModel: viewModel,
                 onSignup: () async {
-                  await viewModel.signUp(
-                    onSuccessNavigateToVerify: () {
+                  await viewModel.sendVerificationCode(
+                    onCodeSent: () {
                       final email = viewModel.emailController.text.trim();
-                      context.go('/signup/verify?email=$email');
+                      final password = viewModel.passwordController.text.trim();
+
+                      context.go(
+                        '/signup/verify',
+                        extra: {
+                        "email": email,
+                        "password": password,
+                        },
+                      );
                     },
                   );
-                },
+                }
               ),
               const SizedBox(height: 40),
             ],

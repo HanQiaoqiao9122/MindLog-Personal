@@ -5,6 +5,7 @@ class SignupEmailVerifyViewModel extends ChangeNotifier {
   final SupabaseClient _supabase = Supabase.instance.client;
 
   final String email;
+  final String password;
 
   final List<TextEditingController> codeControllers =
       List.generate(6, (_) => TextEditingController());
@@ -15,7 +16,10 @@ class SignupEmailVerifyViewModel extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
-  SignupEmailVerifyViewModel({required this.email});
+  SignupEmailVerifyViewModel({
+    required this.email,
+    required this.password,
+  });
 
   String get code => codeControllers.map((c) => c.text.trim()).join();
 
@@ -33,8 +37,7 @@ class SignupEmailVerifyViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _supabase.auth.resend(
-        type: OtpType.email,
+      await _supabase.auth.signInWithOtp(
         email: email,
       );
     } on AuthException catch (e) {
@@ -53,7 +56,7 @@ class SignupEmailVerifyViewModel extends ChangeNotifier {
     final token = code;
 
     if (token.length != 6) {
-      _errorMessage = 'Please enter the 6-digit code.';
+      _errorMessage = "Please enter the 6-digit code.";
       notifyListeners();
       return;
     }
@@ -63,10 +66,17 @@ class SignupEmailVerifyViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
+      // 验证邮箱
       await _supabase.auth.verifyOTP(
         type: OtpType.email,
         email: email,
         token: token,
+      );
+
+      // 验证成功后创建用户
+      await _supabase.auth.signUp(
+        email: email,
+        password: password,
       );
 
       onVerified();

@@ -4,8 +4,9 @@ import '../view_models/signup_email_verify_view_model.dart';
 
 class SignupEmailVerifyPage extends StatefulWidget {
   final String email;
+  final String password;
 
-  const SignupEmailVerifyPage({super.key, required this.email});
+  const SignupEmailVerifyPage({super.key, required this.email, required this.password});
 
   @override
   State<SignupEmailVerifyPage> createState() => _SignupEmailVerifyPageState();
@@ -18,7 +19,7 @@ class _SignupEmailVerifyPageState extends State<SignupEmailVerifyPage> {
   @override
   void initState() {
     super.initState();
-    vm = SignupEmailVerifyViewModel(email: widget.email);
+    vm = SignupEmailVerifyViewModel(email: widget.email, password: widget.password);
     vm.addListener(_onVmChanged);
   }
 

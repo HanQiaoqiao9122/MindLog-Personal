@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mindlog/data/model/user_preferences.dart';
 import '../view_models/profile_view_model.dart';
 import 'profile_section.dart';
 
@@ -9,25 +10,34 @@ class InsightsSettingsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ProfileSection(
-      title: 'Insights Settings',
+      title: 'AI insight depth',
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const Text(
+            'How much analysis would you like over time?',
+            style: TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(height: 14),
+
           _insightTile(
-            setting: InsightsSetting.summaryOnly,
-            title: 'SUMMARY ONLY',
-            subtitle: 'Just clear structured notes',
+            depth: InsightDepth.summaryOnly,
+            title: 'Summary only',
+            subtitle: 'Just emotion tags',
           ),
           const SizedBox(height: 12),
+
           _insightTile(
-            setting: InsightsSetting.identifyPatterns,
-            title: 'IDENTIFY PATTERNS',
-            subtitle: 'AI highlights recurring themes',
+            depth: InsightDepth.plusPatterns,
+            title: 'Plus patterns',
+            subtitle: 'See causes and trends',
           ),
           const SizedBox(height: 12),
+
           _insightTile(
-            setting: InsightsSetting.growthGuidance,
-            title: 'GROWTH GUIDANCE',
-            subtitle: 'AI provides reflection questions',
+            depth: InsightDepth.plusSuggestions,
+            title: 'Plus suggestions',
+            subtitle: 'Get action ideas',
           ),
         ],
       ),
@@ -35,17 +45,17 @@ class InsightsSettingsSection extends StatelessWidget {
   }
 
   Widget _insightTile({
-    required InsightsSetting setting,
+    required InsightDepth depth,
     required String title,
     required String subtitle,
   }) {
-    final selected = vm.insightsSetting == setting;
+    final selected = vm.insightDepth == depth;
 
     final bg = selected ? const Color(0xFFEFF6FF) : const Color(0xFFF8FAFC);
     final border = selected ? const Color(0xFF93C5FD) : Colors.transparent;
 
     return InkWell(
-      onTap: () => vm.setInsightsSetting(setting),
+      onTap: () => vm.setInsightDepth(depth),
       borderRadius: BorderRadius.circular(18),
       child: Container(
         width: double.infinity,
@@ -65,7 +75,7 @@ class InsightsSettingsSection extends StatelessWidget {
                     title,
                     style: const TextStyle(
                       fontWeight: FontWeight.w900,
-                      letterSpacing: 1.2,
+                      letterSpacing: 0.2,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -79,8 +89,7 @@ class InsightsSettingsSection extends StatelessWidget {
                 ],
               ),
             ),
-            if (selected)
-              const Icon(Icons.check, color: Color(0xFF2563EB)),
+            if (selected) const Icon(Icons.check, color: Color(0xFF2563EB)),
           ],
         ),
       ),

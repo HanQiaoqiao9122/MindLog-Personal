@@ -45,14 +45,13 @@ class InsightSnapshot {
   final List<EmotionPoint> last7DaysEmotions;
 
   // shared AI blocks
-  final String? overallMood;
-  final String? mindsetInsight;
-  final String? timePatternInsight;
-  final String? activityMoodCorrelation;
-  final List<String> aiSuggestions;
+  final String? overallMoodWord; // e.g. "Calmer"
+  final String?
+  overallMoodText; // e.g. "You seemed more emotionally stable this week."
+  final List<String> keyInsights; // AI may generate 1-3 insights
+  final List<String> aiSuggestions; // AI may generate 1-3 suggestions
 
-  // NEW: 7-day highlight / best period card
-  final String? bestPeriodLabel;
+  // 7-day highlight / best period card
   final DateTime? bestPeriodStartDate;
   final DateTime? bestPeriodEndDate;
   final String? bestPeriodSummary;
@@ -71,12 +70,10 @@ class InsightSnapshot {
     this.totalEntries,
     this.last7DaysCount,
     this.last7DaysEmotions = const [],
-    this.overallMood,
-    this.mindsetInsight,
-    this.timePatternInsight,
-    this.activityMoodCorrelation,
+    this.overallMoodWord,
+    this.overallMoodText,
+    this.keyInsights = const [],
     this.aiSuggestions = const [],
-    this.bestPeriodLabel,
     this.bestPeriodStartDate,
     this.bestPeriodEndDate,
     this.bestPeriodSummary,
@@ -97,7 +94,7 @@ class InsightSnapshot {
         .toList();
   }
 
-  static List<String> _parseSuggestions(dynamic v) {
+  static List<String> _parseStringList(dynamic v) {
     if (v is! List) return const [];
     return v.map((e) => e.toString()).toList();
   }
@@ -111,12 +108,10 @@ class InsightSnapshot {
       totalEntries: json['total_entries'] as int?,
       last7DaysCount: json['last_7_days_count'] as int?,
       last7DaysEmotions: _parseEmotions(json['last_7_days_emotions']),
-      overallMood: json['overall_mood'] as String?,
-      mindsetInsight: json['mindset_insight'] as String?,
-      timePatternInsight: json['time_pattern_insight'] as String?,
-      activityMoodCorrelation: json['activity_mood_correlation'] as String?,
-      aiSuggestions: _parseSuggestions(json['ai_suggestions']),
-      bestPeriodLabel: json['best_period_label'] as String?,
+      overallMoodWord: json['overall_mood_word'] as String?,
+      overallMoodText: json['overall_mood_text'] as String?,
+      keyInsights: _parseStringList(json['key_insights']),
+      aiSuggestions: _parseStringList(json['ai_suggestions']),
       bestPeriodStartDate: _parseDate(json['best_period_start_date']),
       bestPeriodEndDate: _parseDate(json['best_period_end_date']),
       bestPeriodSummary: json['best_period_summary'] as String?,
@@ -129,7 +124,6 @@ class InsightSnapshot {
   bool get isMonthly => period == 'monthly';
 
   bool get hasBestPeriodCard =>
-      (bestPeriodLabel?.trim().isNotEmpty ?? false) &&
       bestPeriodStartDate != null &&
       bestPeriodEndDate != null &&
       (bestPeriodSummary?.trim().isNotEmpty ?? false);

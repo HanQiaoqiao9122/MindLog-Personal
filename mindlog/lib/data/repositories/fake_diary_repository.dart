@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../model/diary_entry.dart';
 import '../model/diary_image.dart';
 import 'diary_repository.dart';
+import '../model/diary_ai_generation.dart';
 
 
 class FakeDiaryRepository implements IDiaryRepository {
@@ -24,10 +25,10 @@ class FakeDiaryRepository implements IDiaryRepository {
         title: 'Amazing day day day day day dayday day day day day day',
         content:
             'Today was an amazing day! I managed to complete the first draft of the Pitch Deck.',
-        emoji: '😴',
-        tags: null,
+        emoji: 'good',
+        tags: ['pitch', 'productivity'],
         structuredData: {
-          'mood': 'excited',
+          'mood': 'good',
           'tags': ['pitch', 'productivity'],
         },
         usedPreference: null,
@@ -46,8 +47,8 @@ class FakeDiaryRepository implements IDiaryRepository {
         title: 'Tired after commute',
         content:
             'Feeling a bit tired after the long commute, but happy with the progress on the coding task.',
-        emoji: '😌',
-        tags: null,
+        emoji: 'tired',
+        tags: ['commute', 'coding'],
         structuredData: {
           'mood': 'tired',
           'tags': ['commute', 'coding'],
@@ -69,10 +70,10 @@ class FakeDiaryRepository implements IDiaryRepository {
         title: 'Good weather',
         content:
             'The weather is perfect for a walk. I should take more breaks like this.',
-        emoji: '😄',
-        tags: null,
+        emoji: 'happy',
+        tags: ['nature', 'wellness'],
         structuredData: {
-          'mood': 'peaceful',
+          'mood': 'happy',
           'tags': ['nature', 'wellness'],
         },
         usedPreference: null,
@@ -91,10 +92,10 @@ class FakeDiaryRepository implements IDiaryRepository {
         title: 'A learning day',
         content:
             'Exploring some new Flutter animations. It is quite fun to see things move smoothly!',
-        emoji: '🤓',
-        tags: null,
+        emoji: 'sad',
+        tags: ['flutter', 'ui'],
         structuredData: {
-          'mood': 'curious',
+          'mood': 'sad',
           'tags': ['flutter', 'ui'],
         },
         usedPreference: null,
@@ -344,7 +345,8 @@ class FakeDiaryRepository implements IDiaryRepository {
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       userId: 'fake_user',
       diaryId: diaryId,
-      storagePath: storagePath,
+      //storagePath: storagePath,
+      remotePath:storagePath,
       createdAt: DateTime.now(),
     );
 
@@ -371,4 +373,76 @@ class FakeDiaryRepository implements IDiaryRepository {
     await Future.delayed(const Duration(seconds: 1));
     debugPrint('Fake Sync: Success');
   }
+
+
+  @override
+Future<DiaryEntry> createDiary(DiaryCreateInput input) {
+  throw UnimplementedError('createDiary not implemented yet');
+}
+
+@override
+Future<DiaryEntry?> readDiary({required DateTime entryDate}) async {
+  return null; // 或 throw UnimplementedError()
+}
+
+@override
+Future<List<DiaryEntry>> listDiaries() async {
+  return <DiaryEntry>[]; // 或 throw UnimplementedError()
+}
+
+@override
+Future<DiaryEntry> updateDiary({
+  required DateTime entryDate,
+  required DiaryUpdatePatch patch,
+}) {
+  throw UnimplementedError('updateDiary not implemented yet');
+}
+
+@override
+Future<void> deleteDiary({required DateTime entryDate}) async {
+  // do nothing
+}
+
+
+
+@override
+Future<DiaryEntry> updateEmoji({
+  required DateTime entryDate,
+  required String emoji,
+}) {
+  throw UnimplementedError('updateEmoji not implemented yet');
+}
+
+@override
+Future<DiaryEntry> requestRegenerate({
+  required DateTime entryDate,
+  bool clearPrevious = false,
+}) {
+  throw UnimplementedError('requestRegenerate not implemented yet');
+}
+
+
+
+@override
+Future<void> addDiaryImageByDate({
+  required DateTime entryDate,
+  required String localFilePath,
+}) async {}
+
+@override
+Future<void> deletePendingImagesByDate({required DateTime entryDate}) async {}
+
+@override
+void startRealtime() {}
+
+@override
+Future<void> stopRealtime() async {}
+
+@override
+Future<List<DiaryAIGeneration>> fetchAIGenerations({
+  required String diaryId,
+}) async {
+  return <DiaryAIGeneration>[];
+}
+
 }

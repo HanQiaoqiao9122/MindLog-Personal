@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../view_models/capture_view_model.dart';
+import '../../core/models/mood.dart';
 
 class CaptureMood extends StatelessWidget {
   const CaptureMood({super.key});
@@ -9,15 +10,7 @@ class CaptureMood extends StatelessWidget {
   Widget build(BuildContext context) {
     final vm = context.watch<CaptureViewModel>();
 
-    final moods = const [
-      ('HAPPY', '😊', 'happy'),
-      ('GOOD', '🙂', 'good'),
-      ('NEUTRAL', '😐', 'neutral'),
-      ('SAD', '☹️', 'sad'),
-      ('DISTRESSED', '😟', 'distressed'),
-      ('ANGRY', '😡', 'angry'),
-      ('TIRED', '😴', 'tired'),
-    ];
+    final moods = MoodX.all; 
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 92, 24, 24),
@@ -47,10 +40,12 @@ class CaptureMood extends StatelessWidget {
               crossAxisCount: 4,
               mainAxisSpacing: 18,
               crossAxisSpacing: 18,
+              childAspectRatio: 0.85,
               children: moods.map((m) {
-                final label = m.$1;
-                final emoji = m.$2;
-                final value = m.$3;
+                final label = m.key.toUpperCase(); 
+                final emoji = m.emoji;
+                final value = m.key;
+
                 final selected = vm.mood == value;
 
                 return _MoodTile(

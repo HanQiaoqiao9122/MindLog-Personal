@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../data/repositories/auth_repository.dart';
+import '../../../data/repositories/user_profile_repository.dart';
 import '../view_models/login_view_model.dart';
 import 'login_form.dart';
 import 'login_header.dart';
@@ -21,7 +22,8 @@ class _LoginPageState extends State<LoginPage> {
   void initState() {
     super.initState();
     final authRepository = context.read<IAuthRepository>();
-    viewModel = LoginViewModel(repository: authRepository);
+    viewModel = LoginViewModel(authRepository: authRepository,
+    userProfileRepository: context.read<IUserProfileRepository>());
     viewModel.addListener(_onViewModelChanged);
   }
 

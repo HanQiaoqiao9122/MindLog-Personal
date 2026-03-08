@@ -1,28 +1,52 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
+
 import '../view_models/capture_view_model.dart';
-import 'package:provider/provider.dart';
 import 'capture_tags.dart';
 
 class CaptureReflection extends StatelessWidget {
   const CaptureReflection({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final vm = context.watch<CaptureViewModel>();
-    final tagPreview = vm.selectedTags.isEmpty
-    ? 'Tap to add topics and labels...'
-    : vm.selectedTags.join(' ');
-    final hasPhotos = vm.selectedImages.isNotEmpty;
-    
+Widget build(BuildContext context) {
+  final vm = context.watch<CaptureViewModel>();
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 72, 24, 24),
+  final tagPreview = vm.tags.isEmpty
+      ? 'Tap to add topics and labels...'
+      : vm.tags.join(' ');
+
+  final hasPhotos = vm.images.isNotEmpty;
+  final selectedDate = vm.selectedDate;
+
+  final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
+  return SafeArea(
+    child: SingleChildScrollView(
+      //padding: EdgeInsets.fromLTRB(24, 72, 24, 24 + bottomInset),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          _DateChip(
+            date: selectedDate,
+            onTap: () async {
+  // 确保 entries 已加载
+  await vm.ensureEntriesLoaded();
+
+  final picked = await _showDatePickerSheet(
+    context,
+    initialDate: selectedDate,
+    disabledDays: vm.existingEntryDays, // Set<String> 例如 "2026-03-11"
+  );
+
+  if (picked != null) vm.setDate(picked);
+},
+          ),
+          const SizedBox(height: 16),
+
           TextField(
             controller: vm.reflectionController,
             maxLines: null,
@@ -49,19 +73,17 @@ class CaptureReflection extends StatelessWidget {
 
           const SizedBox(height: 16),
 
-          // ✅ 空状态：显示“Add photos (up to 9)”这一行
-          // ✅ 非空：显示缩略图条 + 最后一格可继续添加
           if (!hasPhotos) ...[
             _RowTile(
               icon: Icons.image_outlined,
-              title: 'Add photos (up to 9)',
+              title: 'Add photos (up to 3)',
               onTap: vm.pickMoreImages,
             ),
           ] else ...[
             _PhotosStrip(
-              images: vm.selectedImages,
+              images: vm.images,
               onAdd: vm.pickMoreImages,
-              onRemove: vm.removeImageAt, // 长按删除（可选）
+              onRemove: vm.removeImageAt,
             ),
           ],
 
@@ -75,15 +97,413 @@ class CaptureReflection extends StatelessWidget {
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
-                builder: (_) => ChangeNotifierProvider.value(
-                  value: context.read<CaptureViewModel>(),
-                  child: const CaptureTagsPage(),
-                ),
+                  builder: (_) => ChangeNotifierProvider.value(
+                    value: context.read<CaptureViewModel>(),
+                    child: const CaptureTagsPage(),
+                  ),
                 ),
               );
             },
           ),
         ],
+      ),
+    ),
+  );
+}
+}
+
+class _DateChip extends StatelessWidget {
+  final DateTime date;
+  final VoidCallback onTap;
+
+  const _DateChip({
+    required this.date,
+    required this.onTap,
+  });
+
+  static const _weekdays = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+
+  static const _months = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+
+  String _format(DateTime d) {
+    final w = _weekdays[d.weekday - 1];
+    final m = _months[d.month - 1];
+    return '$w, $m ${d.day}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFFF8FAFC),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.calendar_today_outlined,
+                size: 18,
+                color: Color(0xFF94A3B8),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                _format(date),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: Color(0xFFCBD5E1),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Future<DateTime?> _showDatePickerSheet(
+  BuildContext context, {
+  required DateTime initialDate,
+  required Set<String> disabledDays, // yyyy-mm-dd
+}) {
+  DateTime temp = DateTime(initialDate.year, initialDate.month, initialDate.day);
+  DateTime viewMonth = DateTime(initialDate.year, initialDate.month, 1);
+
+  String keyOf(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  bool sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  bool isDisabled(DateTime day) {
+    // 允许选当前已选日期（否则会出现“当前值都点不了”）
+    if (sameDay(day, temp)) return false;
+    return disabledDays.contains(keyOf(day));
+  }
+
+  const months = [
+    'January','February','March','April','May','June',
+    'July','August','September','October','November','December'
+  ];
+
+  return showModalBottomSheet<DateTime?>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) {
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(26),
+              boxShadow: const [
+                BoxShadow(
+                  blurRadius: 20,
+                  offset: Offset(0, 10),
+                  color: Color(0x22000000),
+                ),
+              ],
+            ),
+            child: StatefulBuilder(
+              builder: (context, setState) {
+                Widget dayCell(DateTime day) {
+                  final disabled = isDisabled(day);
+                  final selected = sameDay(day, temp);
+                  final today = sameDay(
+                    day,
+                    DateTime.now(),
+                  );
+
+                  final bg = selected
+                      ? const Color(0xFF155DFC).withOpacity(0.12)
+                      : Colors.white;
+
+                  final border = selected
+                      ? const Color(0xFF155DFC).withOpacity(0.35)
+                      : const Color(0xFFE2E8F0);
+
+                  final textColor = disabled
+                      ? const Color(0xFFCBD5E1)
+                      : (selected
+                          ? const Color(0xFF155DFC)
+                          : const Color(0xFF0F172A));
+
+                  return Opacity(
+                    opacity: disabled ? 0.5 : 1,
+                    child: InkWell(
+                      onTap: disabled
+                          ? null
+                          : () {
+                              setState(() {
+                                temp = DateTime(day.year, day.month, day.day);
+                              });
+                            },
+                      borderRadius: BorderRadius.circular(999),
+                      child: Container(
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: bg,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: border),
+                        ),
+                        child: Text(
+                          '${day.day}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            color: textColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }
+
+                // build month grid
+                final first = DateTime(viewMonth.year, viewMonth.month, 1);
+                final daysInMonth =
+                    DateTime(viewMonth.year, viewMonth.month + 1, 0).day;
+
+                // Make Sunday=0 ... Saturday=6
+                final int firstWeekdaySunday0 = first.weekday % 7;
+
+                final cells = <Widget>[];
+
+                // leading blanks
+                for (int i = 0; i < firstWeekdaySunday0; i++) {
+                  cells.add(const SizedBox.shrink());
+                }
+
+                // days
+                for (int d = 1; d <= daysInMonth; d++) {
+                  final day = DateTime(viewMonth.year, viewMonth.month, d);
+                  cells.add(dayCell(day));
+                }
+
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Select Date',
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                          ),
+                          Material(
+                            color: const Color(0xFFF1F5F9),
+                            shape: const CircleBorder(),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: () => Navigator.of(ctx).pop(null),
+                              child: const Padding(
+                                padding: EdgeInsets.all(10),
+                                child: Icon(
+                                  Icons.close,
+                                  color: Color(0xFF0F172A),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Month header with arrows (like your screenshot)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Row(
+                          children: [
+                            _MonthArrow(
+                              icon: Icons.chevron_left,
+                              onTap: () {
+                                setState(() {
+                                  viewMonth = DateTime(
+                                    viewMonth.year,
+                                    viewMonth.month - 1,
+                                    1,
+                                  );
+                                });
+                              },
+                            ),
+                            Expanded(
+                              child: Center(
+                                child: Text(
+                                  '${months[viewMonth.month - 1]} ${viewMonth.year}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 18,
+                                    color: Color(0xFF0F172A),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            _MonthArrow(
+                              icon: Icons.chevron_right,
+                              onTap: () {
+                                setState(() {
+                                  viewMonth = DateTime(
+                                    viewMonth.year,
+                                    viewMonth.month + 1,
+                                    1,
+                                  );
+                                });
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      // weekday row (S M T W T F S)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 6),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            _Weekday('S'),
+                            _Weekday('M'),
+                            _Weekday('T'),
+                            _Weekday('W'),
+                            _Weekday('T'),
+                            _Weekday('F'),
+                            _Weekday('S'),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      GridView.count(
+                        crossAxisCount: 7,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        mainAxisSpacing: 10,
+                        crossAxisSpacing: 10,
+                        childAspectRatio: 1.1,
+                        children: cells,
+                      ),
+
+                      const SizedBox(height: 18),
+
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: () => Navigator.of(ctx).pop(temp),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF0B1220),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(28),
+                            ),
+                          ),
+                          child: const Text(
+                            'Done',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _Weekday extends StatelessWidget {
+  final String text;
+  const _Weekday(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 24,
+      child: Center(
+        child: Text(
+          text,
+          style: const TextStyle(
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF94A3B8),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MonthArrow extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  const _MonthArrow({required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Icon(icon, color: const Color(0xFF0F172A)),
+        ),
       ),
     );
   }
@@ -115,7 +535,6 @@ class _PhotosStrip extends StatelessWidget {
         itemCount: itemCount,
         separatorBuilder: (_, __) => const SizedBox(width: 12),
         itemBuilder: (context, index) {
-          // 最后一格：虚线添加按钮
           if (canAddMore && index == images.length) {
             return _AddPhotoTile(
               size: tileSize,
@@ -170,7 +589,6 @@ class _PhotoThumb extends StatelessWidget {
   }
 }
 
-/// ✅ 虚线“继续添加”框（接近 Figma）
 class _AddPhotoTile extends StatelessWidget {
   final double size;
   final double radius;
@@ -184,7 +602,6 @@ class _AddPhotoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 不用第三方库也能画“虚线边框”：用 CustomPainter
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -274,7 +691,6 @@ class _RowTile extends StatelessWidget {
   }
 }
 
-/// ------- 虚线边框 painter -------
 class _DashedBorderPainter extends CustomPainter {
   final double radius;
   final Color color;
@@ -307,9 +723,8 @@ class _DashedBorderPainter extends CustomPainter {
     for (final metric in metrics) {
       double distance = 0;
       while (distance < metric.length) {
-        final len = dashWidth;
         canvas.drawPath(
-          metric.extractPath(distance, distance + len),
+          metric.extractPath(distance, distance + dashWidth),
           paint,
         );
         distance += dashWidth + dashGap;

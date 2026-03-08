@@ -5,6 +5,7 @@ import 'capture_reflection.dart';
 import 'capture_mood.dart';
 import 'capture_processing.dart';
 import 'capture_result.dart';
+import '../../../data/repositories/diary_repository.dart'; 
 
 class CapturePage extends StatelessWidget {
   final VoidCallback onSaved;
@@ -19,7 +20,9 @@ class CapturePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => CaptureViewModel(),
+      create: (context) => CaptureViewModel(
+        repository: context.read<IDiaryRepository>(),
+      ),
       child: Consumer<CaptureViewModel>(
         builder: (context, vm, _) {
           return Scaffold(
@@ -110,7 +113,7 @@ class CapturePage extends StatelessWidget {
       case CaptureStep.processing:
         return CaptureProcessing(
           key: const ValueKey('processing'),
-          onStart: vm.runAI,
+          onStart: () => vm.submitAndWaitAI(onSaved: onSaved),
         );
       case CaptureStep.result:
         return CaptureResult(

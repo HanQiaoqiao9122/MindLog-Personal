@@ -7,23 +7,27 @@ class CaptureResult extends StatelessWidget {
   const CaptureResult({super.key, required this.onSaved});
 
   @override
-  Widget build(BuildContext context) {
-    final vm = context.watch<CaptureViewModel>();
+Widget build(BuildContext context) {
+  final vm = context.watch<CaptureViewModel>();
+  final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 92, 24, 24),
+  return SafeArea(
+    child: SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(24, 92, 24, 24 + bottomInset),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Your Reflection',
-            style: TextStyle(
+          Text(
+            vm.aiEntry?.title ?? '',
+            style: const TextStyle(
               fontSize: 34,
               fontWeight: FontWeight.w900,
               color: Color(0xFF0F172A),
             ),
           ),
           const SizedBox(height: 18),
+
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(18),
@@ -36,7 +40,7 @@ class CaptureResult extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'PERSONALIZED SUMMARY',
+                  'AI Generated',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w900,
@@ -45,8 +49,15 @@ class CaptureResult extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Text(
-                  '“${vm.aiSummary}”',
+                TextField(
+                  controller: vm.resultEditController,
+                  onChanged: (_) => vm.notifyListeners(),
+                  maxLines: null,
+                  minLines: 10,
+                  decoration: const InputDecoration(
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
+                  ),
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
@@ -57,12 +68,16 @@ class CaptureResult extends StatelessWidget {
               ],
             ),
           ),
+
           const SizedBox(height: 22),
+
           SizedBox(
             width: double.infinity,
             height: 56,
             child: ElevatedButton(
-              onPressed: vm.isLoading ? null : () => vm.saveAndFinish(onSaved),
+              onPressed: vm.isLoading
+                  ? null
+                  : () => vm.finalizeEditedResult(onSaved),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF155DFC),
                 disabledBackgroundColor:
@@ -85,19 +100,29 @@ class CaptureResult extends StatelessWidget {
                         Icon(Icons.check_rounded, size: 20),
                         SizedBox(width: 10),
                         Text(
-                          'Save Reflection',
+                          'Save my diary',
                           style: TextStyle(
-                              fontWeight: FontWeight.w900, fontSize: 16),
+                            fontWeight: FontWeight.w900,
+                            fontSize: 16,
+                          ),
                         ),
                       ],
                     ),
             ),
           ),
+
           const SizedBox(height: 18),
+
           Center(
             child: TextButton(
-              onPressed:
-                  (vm.regenLeft > 0 && !vm.isLoading) ? vm.regenerate : null,
+              onPressed: vm.isLoading
+                  ? null
+                  : () {
+                      final count = vm.aiEntry?.aiCount ?? 0;
+                      if (count < 3) {
+                        vm.regenerate(onSaved: onSaved);
+                      }
+                    },
               child: const Text(
                 'Regenerate',
                 style: TextStyle(fontWeight: FontWeight.w900),
@@ -106,7 +131,7 @@ class CaptureResult extends StatelessWidget {
           ),
           Center(
             child: Text(
-              '${vm.regenLeft} REGENERATIONS LEFT',
+              '${vm.aiCount}/3 times',
               style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w900,
@@ -117,6 +142,7 @@ class CaptureResult extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
+    ),
+  );
+}
 }

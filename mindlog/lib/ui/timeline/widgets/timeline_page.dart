@@ -1,86 +1,81 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+
 import '../../../data/repositories/diary_repository.dart';
 import '../view_models/timeline_view_models.dart';
 
 import 'timeline_header.dart';
 import 'timeline_entry.dart';
 
-class TimelinePage extends StatefulWidget {
+class TimelinePage extends StatelessWidget {
   const TimelinePage({super.key});
 
   @override
-  State<TimelinePage> createState() => _TimelinePageState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => TimelineViewModel(
+        repository: context.read<IDiaryRepository>(),
+      )..fetchEntries(),
+      child: const _TimelineBody(),
+    );
+  }
 }
 
-class _TimelinePageState extends State<TimelinePage> {
-  late final TimelineViewModel viewModel;
+class _TimelineBody extends StatefulWidget {
+  const _TimelineBody();
+
+  @override
+  State<_TimelineBody> createState() => _TimelineBodyState();
+}
+
+class _TimelineBodyState extends State<_TimelineBody> {
   bool _isSearching = false;
 
   @override
-  void initState() {
-    super.initState();
-    final diaryRepository = context.read<IDiaryRepository>();
-    viewModel = TimelineViewModel(repository: diaryRepository);
-    viewModel.addListener(_onViewModelChanged);
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      viewModel.fetchEntries();
-    });
-  }
-
-  void _onViewModelChanged() {
-    if (mounted) setState(() {});
-  }
-
-  @override
-  void dispose() {
-    viewModel.removeListener(_onViewModelChanged);
-    viewModel.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final vm = context.watch<TimelineViewModel>();
+    final list = vm.entries;
+
     return SafeArea(
       child: Column(
         children: [
           TimelineHeader(
             isSearching: _isSearching,
-
-            
-            onSearchTap: () {
-              setState(() => _isSearching = true);
-            },
+            onSearchTap: () => setState(() => _isSearching = true),
             onCancelSearch: () {
               setState(() => _isSearching = false);
-              viewModel.clearSearch();
+              vm.clearSearch();
             },
-            onSearchChanged: viewModel.updateSearchQuery,
-
-            
-            onCalendarTap: _openDateRangePicker,
-
-            
-            onClearCalendar: viewModel.clearSelectedRange,
-            hasDateFilter: viewModel.selectedRange != null,
-
+            onSearchChanged: vm.updateSearchQuery,
+            onCalendarTap: () => _openDateRangePicker(context, vm),
+            onClearCalendar: vm.clearSelectedRange,
+            hasDateFilter: vm.selectedRange != null,
             onProfileTap: () => context.push("/profile"),
           ),
-
           Expanded(
             child: ListView.separated(
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-              itemCount: viewModel.entries.length,
+              itemCount: list.length,
               separatorBuilder: (_, __) => const SizedBox(height: 0),
               itemBuilder: (context, index) {
-                final entry = viewModel.entries[index];
+                final entry = list[index];
+
+                // ✅ mimic Detail: "fetch images if needed" (async + cached)
+                // Call without await; VM guards duplicates.
+                vm.fetchImagesIfNeeded(entry);
+
+                final urls = vm.imageUrlsForDiary(entry.id);
+                final loading = vm.isLoadingImagesForDiary(entry.id);
+
                 return TimelineEntry(
                   title: entry.title ?? '',
-                  content: entry.content,
-                  emoji: entry.emoji ?? '',
-                  createdAt: entry.createdAt,
+                  content: (entry.finalBody ?? entry.generatedBody ?? entry.content).trim(),
+                  emoji: entry.emoji,
+                  date: entry.entryDate,
+                  imageUrls: urls,
+                  isLoadingImages: loading,
+                  onTap: () => context.push("/detail", extra: entry),
                 );
               },
             ),
@@ -90,7 +85,10 @@ class _TimelinePageState extends State<TimelinePage> {
     );
   }
 
-  Future<void> _openDateRangePicker() async {
+  Future<void> _openDateRangePicker(
+    BuildContext context,
+    TimelineViewModel viewModel,
+  ) async {
     final now = DateTime.now();
 
     final selected = await showDateRangePicker(

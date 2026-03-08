@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mindlog/data/model/user_preferences.dart';
 import '../view_models/profile_view_model.dart';
 import 'profile_section.dart';
 
@@ -10,40 +11,78 @@ class AIPreferenceSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return ProfileSection(
       title: 'AI Journal Preferences',
-      //titleColor: const Color(0xFF3B82F6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Writing Tone', style: TextStyle(fontWeight: FontWeight.w800)),
+          // 1) AI tone
+          const Text(
+            'Choose your AI tone',
+            style: TextStyle(fontWeight: FontWeight.w900),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'How should your journal entries feel?',
+            style: TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.w500),
+          ),
           const SizedBox(height: 14),
           _toneChips(),
 
           const SizedBox(height: 22),
-          const Text('Writing Style', style: TextStyle(fontWeight: FontWeight.w800)),
+
+          // 2) Writing style
+          const Text(
+            'Choose writing style',
+            style: TextStyle(fontWeight: FontWeight.w900),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'How should your journal sound?',
+            style: TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.w500),
+          ),
           const SizedBox(height: 14),
           _writingStyleTiles(),
 
           const SizedBox(height: 22),
-          const Text('Focus Areas', style: TextStyle(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 14),
-          _focusChips(),
 
-          const SizedBox(height: 22),
-          const Text('Handle Unclear Details', style: TextStyle(fontWeight: FontWeight.w800)),
+          // 3) Handle unclear details
+          const Text(
+            'Handle unclear details',
+            style: TextStyle(fontWeight: FontWeight.w900),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'How should AI fill in missing information?',
+            style: TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.w500),
+          ),
           const SizedBox(height: 14),
           _unclearTiles(),
+
+          const SizedBox(height: 22),
+
+          // 4) Emphasize areas
+          const Text(
+            'What to emphasize?',
+            style: TextStyle(fontWeight: FontWeight.w900),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Select multiple focus areas for your journal.',
+            style: TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(height: 14),
+          _focusChips(),
         ],
       ),
     );
   }
 
-  // ===== Writing Tone Chips (Figma-style wide chips) =====
+  // ===== 1) AI tone chips =====
   Widget _toneChips() {
     return Wrap(
       spacing: 12,
       runSpacing: 12,
-      children: WritingTone.values.map((tone) {
-        final selected = vm.writingTone == tone;
+      children: AiTone.values.map((tone) {
+        final selected = vm.aiTone == tone;
 
         return ChoiceChip(
           label: SizedBox(
@@ -53,14 +92,14 @@ class AIPreferenceSection extends StatelessWidget {
                 _toneLabel(tone),
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
-                  letterSpacing: 1.1,
+                  letterSpacing: 0.6,
                   color: selected ? Colors.white : const Color(0xFF334155),
                 ),
               ),
             ),
           ),
           selected: selected,
-          onSelected: (_) => vm.setWritingTone(tone),
+          onSelected: (_) => vm.setAiTone(tone),
           selectedColor: const Color(0xFF2563EB),
           backgroundColor: const Color(0xFFF1F5F9),
           shape: RoundedRectangleBorder(
@@ -76,54 +115,97 @@ class AIPreferenceSection extends StatelessWidget {
     );
   }
 
-  String _toneLabel(WritingTone t) {
+  String _toneLabel(AiTone t) {
     switch (t) {
-      case WritingTone.neutral:
+      case AiTone.neutral:
         return 'Neutral';
-      case WritingTone.empathetic:
+      case AiTone.empathetic:
         return 'Empathetic';
-      case WritingTone.analytical:
+      case AiTone.analytical:
         return 'Analytical';
-      case WritingTone.enthusiastic:
+      case AiTone.enthusiastic:
         return 'Enthusiastic';
     }
   }
 
-  // ===== Writing Style =====
+  // ===== 2) Writing style tiles (主+副标题) =====
   Widget _writingStyleTiles() {
     return Column(
       children: [
         _selectTile(
-          title: 'BETTER SELF',
-          subtitle: 'As if you wrote it at your best',
-          selected: vm.writingStyle == WritingStyle.betterSelf,
-          onTap: () => vm.setWritingStyle(WritingStyle.betterSelf),
+          title: 'Like myself',
+          subtitle: 'Simple and genuine',
+          selected: vm.writingStyle == WritingStyle.likeMyself,
+          onTap: () => vm.setWritingStyle(WritingStyle.likeMyself),
         ),
         const SizedBox(height: 12),
         _selectTile(
-          title: 'FIRST PERSON',
-          subtitle: 'Direct and personal "I"',
-          selected: vm.writingStyle == WritingStyle.firstPerson,
-          onTap: () => vm.setWritingStyle(WritingStyle.firstPerson),
+          title: 'Like a better me',
+          subtitle: 'Smoother and more complete',
+          selected: vm.writingStyle == WritingStyle.likeBetterMe,
+          onTap: () => vm.setWritingStyle(WritingStyle.likeBetterMe),
         ),
         const SizedBox(height: 12),
         _selectTile(
-          title: 'OBSERVER',
-          subtitle: 'Objective perspective',
-          selected: vm.writingStyle == WritingStyle.observer,
-          onTap: () => vm.setWritingStyle(WritingStyle.observer),
+          title: 'Like a skilled writer',
+          subtitle: 'Vivid and expressive',
+          selected: vm.writingStyle == WritingStyle.likeSkilledWriter,
+          onTap: () => vm.setWritingStyle(WritingStyle.likeSkilledWriter),
+        ),
+        const SizedBox(height: 12),
+        _selectTile(
+          title: 'Like a recorder',
+          subtitle: 'Objective and clear',
+          selected: vm.writingStyle == WritingStyle.likeRecorder,
+          onTap: () => vm.setWritingStyle(WritingStyle.likeRecorder),
         ),
       ],
     );
   }
 
-  // ===== Focus chips (multi-select) =====
+  // ===== 3) Handle unclear details tiles (主+副标题) =====
+  Widget _unclearTiles() {
+    return Column(
+      children: [
+        _selectTile(
+          title: 'Use only what I say',
+          subtitle: 'No added details',
+          selected: vm.handleUnclear == HandleUnclear.useOnlyWhatISay,
+          onTap: () => vm.setHandleUnclear(HandleUnclear.useOnlyWhatISay),
+        ),
+        const SizedBox(height: 12),
+        _selectTile(
+          title: 'Lightly fill gaps',
+          subtitle: 'Stay realistic',
+          selected: vm.handleUnclear == HandleUnclear.lightlyFillGaps,
+          onTap: () => vm.setHandleUnclear(HandleUnclear.lightlyFillGaps),
+        ),
+        const SizedBox(height: 12),
+        _selectTile(
+          title: 'Polish like a diary',
+          subtitle: 'Allow imagination',
+          selected: vm.handleUnclear == HandleUnclear.polishLikeDiary,
+          onTap: () => vm.setHandleUnclear(HandleUnclear.polishLikeDiary),
+        ),
+      ],
+    );
+  }
+
+  // ===== 4) Focus areas (multi-select chips, 只展示你要求的 4 个) =====
   Widget _focusChips() {
+    const allowed = <FocusArea>[
+      FocusArea.events,
+      FocusArea.emotions,
+      FocusArea.gratitude,
+      FocusArea.tasks,
+    ];
+
     return Wrap(
       spacing: 10,
       runSpacing: 10,
-      children: FocusArea.values.map((area) {
+      children: allowed.map((area) {
         final selected = vm.focusAreas.contains(area);
+
         return InkWell(
           onTap: () => vm.toggleFocusArea(area),
           borderRadius: BorderRadius.circular(999),
@@ -132,13 +214,17 @@ class AIPreferenceSection extends StatelessWidget {
             decoration: BoxDecoration(
               color: selected ? const Color(0xFF2563EB) : const Color(0xFFF1F5F9),
               borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: selected ? Colors.transparent : const Color(0xFFE2E8F0),
+                width: 1.1,
+              ),
             ),
             child: Text(
               _focusLabel(area),
               style: TextStyle(
-                color: selected ? Colors.white : const Color(0xFF64748B),
+                color: selected ? Colors.white : const Color(0xFF475569),
                 fontWeight: FontWeight.w900,
-                letterSpacing: 1.1,
+                letterSpacing: 0.3,
                 fontSize: 12,
               ),
             ),
@@ -151,44 +237,17 @@ class AIPreferenceSection extends StatelessWidget {
   String _focusLabel(FocusArea a) {
     switch (a) {
       case FocusArea.events:
-        return 'EVENTS';
+        return 'What happened (Events)';
       case FocusArea.emotions:
-        return 'EMOTIONS';
-      case FocusArea.growth:
-        return 'GROWTH';
+        return 'How I felt (Emotions)';
       case FocusArea.gratitude:
-        return 'GRATITUDE';
+        return 'Why I felt this way (Gratitude)';
       case FocusArea.tasks:
-        return 'TASKS';
+        return 'What I want to do (Task)';
+      default:
+        // 你如果 model 里还有其他 FocusArea（比如 growth），这里不展示
+        return a.name;
     }
-  }
-
-  // ===== Handle unclear details tiles =====
-  Widget _unclearTiles() {
-    return Column(
-      children: [
-        _selectTile(
-          title: 'ASK ME',
-          subtitle: 'AI asks for clarification',
-          selected: vm.handleUnclearDetails == HandleUnclearDetails.askMe,
-          onTap: () => vm.setHandleUnclearDetails(HandleUnclearDetails.askMe),
-        ),
-        const SizedBox(height: 12),
-        _selectTile(
-          title: 'MAKE INFERENCE',
-          subtitle: 'AI fills in reasonable assumptions',
-          selected: vm.handleUnclearDetails == HandleUnclearDetails.makeInference,
-          onTap: () => vm.setHandleUnclearDetails(HandleUnclearDetails.makeInference),
-        ),
-        const SizedBox(height: 12),
-        _selectTile(
-          title: 'LEAVE BLANK',
-          subtitle: 'Only use explicit information',
-          selected: vm.handleUnclearDetails == HandleUnclearDetails.leaveBlank,
-          onTap: () => vm.setHandleUnclearDetails(HandleUnclearDetails.leaveBlank),
-        ),
-      ],
-    );
   }
 
   // ===== Reusable selectable tile =====
@@ -222,7 +281,7 @@ class AIPreferenceSection extends StatelessWidget {
                     title,
                     style: const TextStyle(
                       fontWeight: FontWeight.w900,
-                      letterSpacing: 1.2,
+                      letterSpacing: 0.2,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -236,8 +295,7 @@ class AIPreferenceSection extends StatelessWidget {
                 ],
               ),
             ),
-            if (selected)
-              const Icon(Icons.check, color: Color(0xFF2563EB)),
+            if (selected) const Icon(Icons.check, color: Color(0xFF2563EB)),
           ],
         ),
       ),

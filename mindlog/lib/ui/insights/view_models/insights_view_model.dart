@@ -4,10 +4,10 @@ import '../../../data/repositories/diary_repository.dart';
 class InsightsViewModel extends ChangeNotifier {
   final IDiaryRepository _repository;
 
-  InsightsViewModel({IDiaryRepository? repository})
-    : _repository = repository ?? DiaryRepository() {
-    _repository.entriesNotifier.addListener(_onRepositoryChanged);
-  }
+  InsightsViewModel({required IDiaryRepository repository})
+    : _repository = repository {
+  _repository.entriesNotifier.addListener(_onRepositoryChanged);
+}
 
   void _onRepositoryChanged() {
     notifyListeners();

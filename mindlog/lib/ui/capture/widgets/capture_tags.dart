@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../view_models/capture_view_model.dart';
+import 'package:flutter/services.dart';
 
 class CaptureTagsPage extends StatelessWidget {
   const CaptureTagsPage({super.key});
@@ -45,7 +46,7 @@ class CaptureTagsPage extends StatelessWidget {
                     const SizedBox(height: 26),
 
                     // Selected section
-                    if (vm.selectedTags.isNotEmpty) ...[
+                    if (vm.tags.isNotEmpty) ...[
                       const Text(
                         'SELECTED',
                         style: TextStyle(
@@ -59,7 +60,7 @@ class CaptureTagsPage extends StatelessWidget {
                       Wrap(
                         spacing: 10,
                         runSpacing: 10,
-                        children: vm.selectedTags.map((t) {
+                        children: vm.tags.map((t) {
                           return _SelectedChip(
                             text: t,
                             onRemove: () => vm.removeTag(t),
@@ -85,6 +86,15 @@ class CaptureTagsPage extends StatelessWidget {
                         Expanded(
                           child: TextField(
                             controller: vm.tagInputController,
+                            inputFormatters: [
+                              TextInputFormatter.withFunction(
+                                (oldValue, newValue) {
+                                  return newValue.copyWith(
+                                    text: newValue.text.toUpperCase(),
+                                  );
+                                },
+                              ),
+                            ],
                             decoration: InputDecoration(
                               hintText: 'e.g. #ProjectAlpha',
                               hintStyle: const TextStyle(

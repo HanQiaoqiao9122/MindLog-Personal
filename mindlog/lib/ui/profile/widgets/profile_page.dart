@@ -9,7 +9,8 @@ import 'profile_personal_info.dart';
 import 'profile_security.dart';
 import 'profile_ai_preference.dart';
 import 'profile_insights_settings.dart';
-
+import '../../../data/repositories/user_profile_repository.dart';
+import '../../../data/repositories/user_preferences_repository.dart';
 class ProfilePage extends StatelessWidget {
   final VoidCallback onBack;
 
@@ -18,8 +19,10 @@ class ProfilePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => ProfileViewModel(
+      create: (context) => ProfileViewModel(
         authRepository: context.read<IAuthRepository>(),
+        userProfileRepository: context.read<IUserProfileRepository>(),
+        userPreferencesRepository: context.read<IUserPreferencesRepository>(),
       ),
       child: _ProfileView(onBack: onBack),
     );

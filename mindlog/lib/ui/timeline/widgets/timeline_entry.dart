@@ -1,171 +1,220 @@
 import 'package:flutter/material.dart';
+import '../../core/models/mood.dart';
 
 class TimelineEntry extends StatelessWidget {
   final String content;
   final String title;
   final String emoji;
-  //final bool isLast;
-  final DateTime createdAt;
+  final DateTime date;
+  final VoidCallback? onTap;
+
+  // ✅ new: images for this entry (signed urls)
+  final List<String> imageUrls;
+  final bool isLoadingImages;
 
   const TimelineEntry({
     super.key,
     required this.title,
     required this.content,
     required this.emoji,
-    required this.createdAt,
-    //required this.isLast,
+    required this.date,
+    this.onTap,
+    this.imageUrls = const [],
+    this.isLoadingImages = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final day = createdAt.day;
-    final month = _monthString(createdAt.month);
-    final time = TimeOfDay.fromDateTime(createdAt).format(context);
+    final day = date.day;
+    final month = _monthString(date.month);
+    final time = TimeOfDay.fromDateTime(date).format(context);
+    final mood = MoodX.fromKey(emoji).emoji;
 
     return IntrinsicHeight(
-      child: 
-      Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-        // ===== Timeline indicator =====
+          // ===== Timeline indicator =====
           SizedBox(
             width: 24,
             child: Column(
               children: [
                 const SizedBox(height: 30),
-              // Dot
-              Container(
-                width: 10,
-                height: 10,
-                decoration: const BoxDecoration(
-                  color: Color(0xFF2B7FFF),
-                  shape: BoxShape.circle,
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF2B7FFF),
+                    shape: BoxShape.circle,
+                  ),
                 ),
-              ),
-
-              // Line
-              Expanded(
-                child: Container(
-                width: 2,
-                margin: const EdgeInsets.only(top: 4,bottom: 4),
-                color: const Color(0xFFF1F5F9),
+                Expanded(
+                  child: Container(
+                    width: 2,
+                    margin: const EdgeInsets.only(top: 4, bottom: 4),
+                    color: const Color(0xFFF1F5F9),
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(width: 12),
-
-        // ===== Right card =====
-        Expanded(
-          child: Container(
-            margin: const EdgeInsets.all(16),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFE5E7EB)),
-              boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.04), 
-                blurRadius: 12, 
-                offset: const Offset(0, 4), 
-              ),
               ],
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                /// header：date + title + emoji
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _dateBadge(day, month),
-                    const SizedBox(width: 12),
+          ),
 
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // title
-                          Text(
-                            title,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            time,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+          const SizedBox(width: 12),
 
-                    
-
-                    // emoji
-                    Container(
-                      margin: const EdgeInsets.all(1),
-                      width: 36,
-                      height: 36,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: Color(0xFFFAFCFE),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Text(
-                        emoji,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 20),
-                      ),
+          // ===== Right card =====
+          Expanded(
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                margin: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFE5E7EB)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.04),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
                     ),
                   ],
                 ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    /// header
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _dateBadge(day, month),
+                        const SizedBox(width: 12),
 
-                const SizedBox(height: 12),
-
-                /// content
-                Text(
-                  content,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 14),
-                ),
-
-                const SizedBox(height: 12),
-
-                /// picture
-                Row(
-                  children: List.generate(3, (index) {
-                    return Container(
-                      margin: const EdgeInsets.only(right: 8),
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        image: const DecorationImage(
-                          image: AssetImage(
-                            'assets/images/login/loginimg.png',
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                time,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                            ],
                           ),
-                          fit: BoxFit.cover,
                         ),
+
+                        Container(
+                          margin: const EdgeInsets.all(1),
+                          width: 36,
+                          height: 36,
+                          alignment: Alignment.center,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFFAFCFE),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            mood,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 20),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    Text(
+                      content,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 14),
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    // ✅ Images row (up to 3) - like detail flow, but smaller
+                    if (isLoadingImages) ...[
+                      Row(
+                        children: List.generate(3, (_) => _thumbSkeleton()),
                       ),
-                    );
-                  }),
+                    ] else if (imageUrls.isNotEmpty) ...[
+                      Row(
+                        children: imageUrls.take(3).map((u) {
+                          return _thumbNetwork(u);
+                        }).toList(),
+                      ),
+                    ],
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _thumbSkeleton() {
+    return Container(
+      margin: const EdgeInsets.only(right: 8),
+      width: 56,
+      height: 56,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        color: const Color(0xFFF1F5F9),
+      ),
+      child: const Center(
+        child: SizedBox(
+          width: 16,
+          height: 16,
+          child: CircularProgressIndicator(strokeWidth: 2),
         ),
-      ],
-    ),
+      ),
+    );
+  }
+
+  Widget _thumbNetwork(String url) {
+    return Container(
+      margin: const EdgeInsets.only(right: 8),
+      width: 56,
+      height: 56,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        color: const Color(0xFFF1F5F9),
+      ),
+      child: Image.network(
+        url,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) {
+          return const Center(
+            child: Icon(Icons.image_not_supported_rounded, color: Color(0xFF94A3B8)),
+          );
+        },
+        loadingBuilder: (context, child, progress) {
+          if (progress == null) return child;
+          return const Center(
+            child: SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          );
+        },
+      ),
     );
   }
 

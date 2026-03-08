@@ -1,13 +1,16 @@
+// lib/data/model/user_profile.dart
 class UserProfile {
   final String userId;
   final String? nickname;
-  final String? avatarPath;
+  final String? avatarPath; // remote storage path
+  final String? localAvatarPath; // local device path
   final DateTime? updatedAt;
 
-  UserProfile({
+  const UserProfile({
     required this.userId,
     this.nickname,
     this.avatarPath,
+    this.localAvatarPath,
     this.updatedAt,
   });
 
@@ -24,6 +27,8 @@ class UserProfile {
       nickname: json['nickname'] as String?,
       avatarPath: json['avatar_path'] as String?,
       updatedAt: _parseDateTime(json['updated_at']),
+      // localAvatarPath is local-only, never parsed from remote JSON
+      localAvatarPath: null,
     );
   }
 
@@ -33,15 +38,32 @@ class UserProfile {
       'nickname': nickname,
       'avatar_path': avatarPath,
       'updated_at': updatedAt?.toIso8601String(),
+      // localAvatarPath intentionally not included
     };
   }
 
-  UserProfile copyWith({String? nickname, String? avatarPath}) {
+  static const Object _unset = Object();
+
+  UserProfile copyWith({
+    Object? nickname = _unset,
+    Object? avatarPath = _unset,
+    Object? localAvatarPath = _unset,
+    Object? updatedAt = _unset,
+  }) {
     return UserProfile(
       userId: userId,
-      nickname: nickname ?? this.nickname,
-      avatarPath: avatarPath ?? this.avatarPath,
-      updatedAt: updatedAt,
+      nickname: identical(nickname, _unset)
+          ? this.nickname
+          : nickname as String?,
+      avatarPath: identical(avatarPath, _unset)
+          ? this.avatarPath
+          : avatarPath as String?,
+      localAvatarPath: identical(localAvatarPath, _unset)
+          ? this.localAvatarPath
+          : localAvatarPath as String?,
+      updatedAt: identical(updatedAt, _unset)
+          ? this.updatedAt
+          : updatedAt as DateTime?,
     );
   }
 }

@@ -1,3 +1,4 @@
+// lib/data/repositories/avatar_remote_data_source.dart
 import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -16,6 +17,9 @@ abstract class IAvatarRemoteDataSource {
 
   /// Remove an old avatar object (optional)
   Future<void> deleteAvatar(String storagePath);
+
+  /// Download avatar bytes via signed url for local caching
+  Future<List<int>> downloadAvatarBytesFromSignedUrl(String signedUrl);
 }
 
 class SupabaseAvatarRemoteDataSource implements IAvatarRemoteDataSource {
@@ -30,7 +34,6 @@ class SupabaseAvatarRemoteDataSource implements IAvatarRemoteDataSource {
     final ext = p.extension(file.path).toLowerCase();
     final filename = 'avatar_${DateTime.now().microsecondsSinceEpoch}$ext';
 
-    // Put avatars under user folder
     final storagePath = '${user.id}/$filename';
 
     try {
@@ -68,6 +71,29 @@ class SupabaseAvatarRemoteDataSource implements IAvatarRemoteDataSource {
       await _client.storage.from(bucket).remove([storagePath]);
     } on StorageException catch (e) {
       throw Exception('deleteAvatar failed: ${e.message}');
+    }
+  }
+
+  @override
+  Future<List<int>> downloadAvatarBytesFromSignedUrl(String signedUrl) async {
+    final client = HttpClient();
+    try {
+      final req = await client.getUrl(Uri.parse(signedUrl));
+      final res = await req.close();
+
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        throw Exception(
+          'downloadAvatarBytesFromSignedUrl failed: HTTP ${res.statusCode}',
+        );
+      }
+
+      final bytes = <int>[];
+      await for (final chunk in res) {
+        bytes.addAll(chunk);
+      }
+      return bytes;
+    } finally {
+      client.close(force: true);
     }
   }
 }

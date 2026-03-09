@@ -6,20 +6,15 @@ import 'data/repositories/auth_repository.dart';
 import 'data/repositories/diary_repository.dart';
 import 'data/repositories/diary_local_data_source.dart';
 import 'data/repositories/diary_remote_data_source.dart';
-import 'data/repositories/fake_diary_repository.dart';
 import 'data/repositories/user_profile_repository.dart';
 import 'data/repositories/user_preferences_repository.dart';
 import 'data/repositories/insights_repository.dart';
 import 'data/repositories/diary_image_remote_data_source.dart';
 
-
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await SupabaseService.initialize();
-
-  // Set this to true to use fake data for development/testing
-  const bool useFakeData = false;
 
   runApp(
     MultiProvider(
@@ -28,24 +23,28 @@ void main() async {
         Provider<IAuthRepository>(create: (_) => AuthRepository()),
 
         // diary repository
-        Provider<IDiaryLocalDataSource>(create: (_) => SqliteDiaryDataSource(),),
-        Provider<IDiaryRemoteDataSource>(create: (_) => SupabaseDiaryDataSource(),),
+        Provider<IDiaryLocalDataSource>(create: (_) => SqliteDiaryDataSource()),
+        Provider<IDiaryRemoteDataSource>(
+          create: (_) => SupabaseDiaryDataSource(),
+        ),
         Provider<IDiaryRepository>(
-          create: (context) =>
-              useFakeData ? FakeDiaryRepository() : DiaryRepository(
-                local: context.read<IDiaryLocalDataSource>(),
-                remote: context.read<IDiaryRemoteDataSource>(),
-                uploader: SupabaseDiaryImageRemoteDataSource(),
-              ),
+          create: (context) => DiaryRepository(
+            local: context.read<IDiaryLocalDataSource>(),
+            remote: context.read<IDiaryRemoteDataSource>(),
+            uploader: SupabaseDiaryImageRemoteDataSource(),
+          ),
         ),
 
-        
         // profile repository
-        Provider<IUserProfileRepository>(create: (_) => UserProfileRepository()),
-        Provider<IUserPreferencesRepository>(create: (_) => UserPreferencesRepository()),
-        
+        Provider<IUserProfileRepository>(
+          create: (_) => UserProfileRepository(),
+        ),
+        Provider<IUserPreferencesRepository>(
+          create: (_) => UserPreferencesRepository(),
+        ),
+
         //insight repository
-        Provider<InsightsRepository>(create: (_) => InsightsRepository(),)
+        Provider<InsightsRepository>(create: (_) => InsightsRepository()),
       ],
       child: const MindLogApp(),
     ),

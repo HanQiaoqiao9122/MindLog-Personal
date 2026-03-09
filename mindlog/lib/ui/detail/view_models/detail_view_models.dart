@@ -202,6 +202,7 @@ class DetailViewModel extends ChangeNotifier {
 
   try {
     final imgs = await _repository.fetchDiaryImages(diaryId: _entry.id);
+    
 
     const bucket = 'diary-images';
     final storage = Supabase.instance.client.storage.from(bucket);

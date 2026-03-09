@@ -1,26 +1,66 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/supabase_service.dart';
-import '../model/weekly_insight.dart';
+import '../model/insight_snapshot.dart';
 
 class InsightsRemoteDataSource {
   final SupabaseClient _client = SupabaseService.client;
 
-  Future<WeeklyInsight?> fetchLatestWeekly() async {
+  static const String _selectColumns = '''
+    id,
+    period,
+    start_date,
+    end_date,
+    total_entries,
+    last_7_days_count,
+    last_7_days_emotions,
+    overall_mood_word,
+    overall_mood_text,
+    key_insights,
+    ai_suggestions,
+    best_period_start_date,
+    best_period_end_date,
+    best_period_summary,
+    monthly_summary,
+    created_at
+  ''';
+
+  String _requireUserId() {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) throw Exception('Not authenticated');
+    return uid;
+  }
+
+  Future<InsightSnapshot?> fetchLatestLast7Days() async {
+    final uid = _requireUserId();
 
     final res = await _client
         .from('insights')
-        .select(
-          'id,period,start_date,end_date,habit_streak,total_days,weekly_ai_insights,encouragement,sentiment_overall,neural_patterns,created_at',
-        )
+        .select(_selectColumns)
         .eq('user_id', uid)
-        .eq('period', 'weekly')
+        .eq('period', 'last_7_days')
+        .order('end_date', ascending: false)
         .order('created_at', ascending: false)
         .limit(1)
         .maybeSingle();
 
     if (res == null) return null;
-    return WeeklyInsight.fromJson(res);
+    return InsightSnapshot.fromJson(Map<String, dynamic>.from(res));
+  }
+
+  Future<InsightSnapshot?> fetchLatestMonthly() async {
+    final uid = _requireUserId();
+
+    final res = await _client
+        .from('insights')
+        .select(_selectColumns)
+        .eq('user_id', uid)
+        .eq('period', 'monthly')
+        .order('end_date', ascending: false)
+        .order('created_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
+
+    if (res == null) return null;
+    return InsightSnapshot.fromJson(Map<String, dynamic>.from(res));
   }
 }

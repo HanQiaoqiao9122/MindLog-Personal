@@ -7,12 +7,13 @@ class DiaryImage {
   /// Remote diary id (Supabase diaries.id)
   final String diaryId;
 
-  /// Remote storage path (Supabase Storage object path)
-  /// For backward compatibility with your existing DB column name `storage_path`.
+  /// Supabase Storage path stored in remote DB column `storage_path`
   final String remotePath;
 
-  /// Local-only (optional)
+  /// Original picker path (optional, local-only)
   final String? cameraPath;
+
+  /// App local cached file path (UI should use this)
   final String? localPath;
 
   final DateTime createdAt;
@@ -27,6 +28,10 @@ class DiaryImage {
     this.localPath,
   });
 
+  /// UI should prefer local path.
+  String? get displayPath =>
+      (localPath != null && localPath!.isNotEmpty) ? localPath : null;
+
   static DateTime _parseDateTime(dynamic v) {
     if (v == null) return DateTime.now();
     if (v is DateTime) return v;
@@ -35,11 +40,10 @@ class DiaryImage {
   }
 
   factory DiaryImage.fromJson(Map<String, dynamic> json) {
-    // Your remote table returns: id,user_id,diary_id,storage_path,created_at
     return DiaryImage(
-      id: json['id'] as String,
+      id: (json['id'] as String?) ?? '',
       userId: json['user_id'] as String?,
-      diaryId: json['diary_id'] as String,
+      diaryId: (json['diary_id'] as String?) ?? '',
       remotePath:
           (json['storage_path'] as String?) ??
           (json['remote_path'] as String?) ??
@@ -55,15 +59,10 @@ class DiaryImage {
       'id': id,
       'user_id': userId,
       'diary_id': diaryId,
-
-      // keep db column name as storage_path
       'storage_path': remotePath,
-
-      // local-only (not necessarily stored remotely)
+      'remote_path': remotePath,
       'camera_path': cameraPath,
       'local_path': localPath,
-      'remote_path': remotePath,
-
       'created_at': createdAt.toIso8601String(),
     };
   }

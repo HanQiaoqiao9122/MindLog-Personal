@@ -4,6 +4,7 @@ import '../../../data/model/user_preferences.dart';
 import '../view_models/signup_onboarding_view_model.dart';
 import 'signup_onboarding_ai_writingstyle.dart';
 import 'signup_onboarding_scaffold.dart';
+import 'package:go_router/go_router.dart';
 
 class SignupOnboardingAiTonePage extends StatefulWidget {
   final SignupOnboardingData data;
@@ -62,22 +63,21 @@ class _SignupOnboardingAiTonePageState
     );
   }
 
-  Future<void> _skip() async {
-    _selected = AiTone.neutral;
-    viewModel.setAiTone(_selected);
+Future<void> _skip() async {
+  final ok = await viewModel.skipToTimelineAndFillDefaults(
+    nickname: widget.data.nickname,
+    avatarPath: widget.data.avatarPath,
+    aiTone: 'neutral',
+    writingStyle: 'like myself',
+    handleUnclear: 'use only what I say',
+    focusAreas: const ['events'],
+    insightDepth: 'summary_only',
+  );
 
-    final ok = await viewModel.saveAiTone();
-    if (!mounted || !ok) return;
+  if (!mounted || !ok) return;
 
-    final nextData = widget.data.copyWith(aiTone: _selected.db);
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => SignupOnboardingAiWritingStylePage(data: nextData),
-      ),
-    );
-  }
+  context.go('/timeline');
+}
 
   @override
   void dispose() {

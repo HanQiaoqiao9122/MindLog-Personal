@@ -87,6 +87,8 @@ class AuthRepository implements IAuthRepository {
     }
   }
 
+  Future<void> clearLastLoginEmail() async { await _localStorage.setLastLoginEmail(''); }
+
   @override
   Future<AuthResponse> signUp(String email, String password) async {
     final e = email.trim();

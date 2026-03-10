@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../view_models/signup_onboarding_view_model.dart';
 import 'signup_onboarding_ai_tone.dart';
 import 'signup_onboarding_scaffold.dart';
+import 'package:go_router/go_router.dart';
 
 class SignupOnboardingAvatarPage extends StatefulWidget {
   final SignupOnboardingData data;
@@ -80,18 +81,21 @@ class _SignupOnboardingAvatarPageState
     );
   }
 
-  void _skip() {
-    viewModel.setAvatarPath(null);
+Future<void> _skip() async {
+  final ok = await viewModel.skipToTimelineAndFillDefaults(
+    nickname: widget.data.nickname,
+    avatarPath: null,
+    aiTone: 'neutral',
+    writingStyle: 'like myself',
+    handleUnclear: 'use only what I say',
+    focusAreas: const ['events'],
+    insightDepth: 'summary_only',
+  );
 
-    final nextData = widget.data.copyWith(avatarPath: null);
+  if (!mounted || !ok) return;
 
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => SignupOnboardingAiTonePage(data: nextData),
-      ),
-    );
-  }
+  context.go('/timeline');
+}
 
   @override
   void dispose() {

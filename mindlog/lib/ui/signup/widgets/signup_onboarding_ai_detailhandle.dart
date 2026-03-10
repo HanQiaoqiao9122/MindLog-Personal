@@ -4,6 +4,7 @@ import '../../../data/model/user_preferences.dart';
 import '../view_models/signup_onboarding_view_model.dart';
 import 'signup_onboarding_ai_emphasize.dart';
 import 'signup_onboarding_scaffold.dart';
+import 'package:go_router/go_router.dart';
 
 class SignupOnboardingAiDetailHandlePage extends StatefulWidget {
   final SignupOnboardingData data;
@@ -64,22 +65,21 @@ class _SignupOnboardingAiDetailHandlePageState
     );
   }
 
-  Future<void> _skip() async {
-    _selected = HandleUnclear.useOnlyWhatISay;
-    viewModel.setHandleUnclear(_selected);
+Future<void> _skip() async {
+  final ok = await viewModel.skipToTimelineAndFillDefaults(
+    nickname: widget.data.nickname,
+    avatarPath: widget.data.avatarPath,
+    aiTone: widget.data.aiTone,
+    writingStyle: widget.data.writingStyle,
+    handleUnclear: 'use only what I say',
+    focusAreas: const ['events'],
+    insightDepth: 'summary_only',
+  );
 
-    final ok = await viewModel.saveHandleUnclear();
-    if (!mounted || !ok) return;
+  if (!mounted || !ok) return;
 
-    final nextData = widget.data.copyWith(handleUnclear: _selected.db);
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => SignupOnboardingAiEmphasizePage(data: nextData),
-      ),
-    );
-  }
+  context.go('/timeline');
+}
 
   @override
   void dispose() {

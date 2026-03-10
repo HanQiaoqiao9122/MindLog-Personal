@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../view_models/signup_onboarding_view_model.dart';
 import 'signup_onboarding_avatar.dart';
 import 'signup_onboarding_scaffold.dart';
+import 'package:go_router/go_router.dart';
 
 class SignupOnboardingNicknamePage extends StatefulWidget {
   final SignupOnboardingData data;
@@ -75,18 +76,21 @@ class _SignupOnboardingNicknamePageState
     );
   }
 
-  void _skip() {
-    viewModel.setNickname('');
+  Future<void> _skip() async {
+  final ok = await viewModel.skipToTimelineAndFillDefaults(
+    nickname: 'User',
+    avatarPath: null,
+    aiTone: 'neutral',
+    writingStyle: 'like myself',
+    handleUnclear: 'use only what I say',
+    focusAreas: const ['events'],
+    insightDepth: 'summary_only',
+  );
 
-    final nextData = widget.data.copyWith(nickname: null);
+  if (!mounted || !ok) return;
 
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => SignupOnboardingAvatarPage(data: nextData),
-      ),
-    );
-  }
+  context.go('/timeline');
+}
 
   @override
   Widget build(BuildContext context) {

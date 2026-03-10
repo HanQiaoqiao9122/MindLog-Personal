@@ -169,6 +169,24 @@ class SignupOnboardingViewModel extends ChangeNotifier {
     });
   }
 
+  Future<bool> completeInsightOnboarding(String? insightValue) async {
+  switch (insightValue) {
+    case 'summary_only':
+      _insightDepth = InsightDepth.summaryOnly;
+      break;
+    case 'plus_patterns':
+      _insightDepth = InsightDepth.plusPatterns;
+      break;
+    case 'plus_suggestions':
+      _insightDepth = InsightDepth.plusSuggestions;
+      break;
+    default:
+      _insightDepth = InsightDepth.summaryOnly;
+  }
+
+  return saveInsightDepth();
+}
+
   Future<bool> saveAll() async {
     final nickname = _nickname?.trim() ?? '';
 
@@ -198,4 +216,61 @@ class SignupOnboardingViewModel extends ChangeNotifier {
       );
     });
   }
+
+  Future<bool> skipToTimelineAndFillDefaults({
+  String? nickname,
+  String? avatarPath,
+  String? aiTone,
+  String? writingStyle,
+  String? handleUnclear,
+  List<String>? focusAreas,
+  String? insightDepth,
+}) async {
+  _nickname = (nickname?.trim().isNotEmpty ?? false) ? nickname!.trim() : _nickname;
+  _avatarPath = (avatarPath?.trim().isNotEmpty ?? false) ? avatarPath!.trim() : _avatarPath;
+
+  _aiTone = AiToneDb.fromDb(aiTone) ?? _aiTone ?? AiTone.neutral;
+  _writingStyle =
+      WritingStyleDb.fromDb(writingStyle) ?? _writingStyle ?? WritingStyle.likeMyself;
+  _handleUnclear = HandleUnclearDb.fromDb(handleUnclear) ??
+      _handleUnclear ??
+      HandleUnclear.useOnlyWhatISay;
+
+  final parsedFocusAreas = (focusAreas ?? [])
+      .map(FocusAreaDb.fromDb)
+      .whereType<FocusArea>()
+      .toList();
+
+  _focusAreas = parsedFocusAreas.isNotEmpty
+      ? parsedFocusAreas
+      : (_focusAreas.isNotEmpty ? _focusAreas : [FocusArea.events]);
+
+  _insightDepth = InsightDepthDb.fromDb(insightDepth) ??
+      _insightDepth ??
+      InsightDepth.summaryOnly;
+
+  return _run(() async {
+    await _profileRepository.ensure();
+    await _preferencesRepository.ensure();
+
+    if ((_nickname?.trim().isNotEmpty ?? false)) {
+      await _profileRepository.updateNickname(_nickname!.trim());
+    }
+
+    final path = _avatarPath?.trim();
+    if (path != null && path.isNotEmpty) {
+      await _profileRepository.uploadAndSetAvatar(File(path));
+    }
+
+    await _preferencesRepository.update(
+      aiTone: _aiTone,
+      writingStyle: _writingStyle,
+      handleUnclear: _handleUnclear,
+      focusAreas: List<FocusArea>.from(_focusAreas),
+      insightDepth: _insightDepth,
+    );
+  });
+}
+
+  
 }

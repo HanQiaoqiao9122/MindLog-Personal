@@ -9,69 +9,94 @@ class AIPreferenceSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final disabled = !vm.hasLoadedPreferences || vm.isLoadingPreferences;
+
     return ProfileSection(
       title: 'AI Journal Preferences',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 1) AI tone
-          const Text(
-            'Choose your AI tone',
-            style: TextStyle(fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'How should your journal entries feel?',
-            style: TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.w500),
-          ),
-          const SizedBox(height: 14),
-          _toneChips(),
+      child: AbsorbPointer(
+        absorbing: disabled,
+        child: Opacity(
+          opacity: disabled ? 0.6 : 1,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (disabled) ...[
+                const LinearProgressIndicator(minHeight: 2),
+                const SizedBox(height: 14),
+              ],
 
-          const SizedBox(height: 22),
+              // 1) AI tone
+              const Text(
+                'Choose your AI tone',
+                style: TextStyle(fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'How should your journal entries feel?',
+                style: TextStyle(
+                  color: Color(0xFF94A3B8),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 14),
+              _toneChips(),
 
-          // 2) Writing style
-          const Text(
-            'Choose writing style',
-            style: TextStyle(fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'How should your journal sound?',
-            style: TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.w500),
-          ),
-          const SizedBox(height: 14),
-          _writingStyleTiles(),
+              const SizedBox(height: 22),
 
-          const SizedBox(height: 22),
+              // 2) Writing style
+              const Text(
+                'Choose writing style',
+                style: TextStyle(fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'How should your journal sound?',
+                style: TextStyle(
+                  color: Color(0xFF94A3B8),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 14),
+              _writingStyleTiles(),
 
-          // 3) Handle unclear details
-          const Text(
-            'Handle unclear details',
-            style: TextStyle(fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'How should AI fill in missing information?',
-            style: TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.w500),
-          ),
-          const SizedBox(height: 14),
-          _unclearTiles(),
+              const SizedBox(height: 22),
 
-          const SizedBox(height: 22),
+              // 3) Handle unclear details
+              const Text(
+                'Handle unclear details',
+                style: TextStyle(fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'How should AI fill in missing information?',
+                style: TextStyle(
+                  color: Color(0xFF94A3B8),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 14),
+              _unclearTiles(),
 
-          // 4) Emphasize areas
-          const Text(
-            'What to emphasize?',
-            style: TextStyle(fontWeight: FontWeight.w900),
+              const SizedBox(height: 22),
+
+              // 4) Emphasize areas
+              const Text(
+                'What to emphasize?',
+                style: TextStyle(fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Select multiple focus areas for your journal.',
+                style: TextStyle(
+                  color: Color(0xFF94A3B8),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 14),
+              _focusChips(),
+            ],
           ),
-          const SizedBox(height: 6),
-          const Text(
-            'Select multiple focus areas for your journal.',
-            style: TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.w500),
-          ),
-          const SizedBox(height: 14),
-          _focusChips(),
-        ],
+        ),
       ),
     );
   }
@@ -99,7 +124,9 @@ class AIPreferenceSection extends StatelessWidget {
             ),
           ),
           selected: selected,
-          onSelected: (_) => vm.setAiTone(tone),
+          onSelected: (v) {
+            if (v) vm.setAiTone(tone);
+          },
           selectedColor: const Color(0xFF2563EB),
           backgroundColor: const Color(0xFFF1F5F9),
           shape: RoundedRectangleBorder(
@@ -128,7 +155,7 @@ class AIPreferenceSection extends StatelessWidget {
     }
   }
 
-  // ===== 2) Writing style tiles (主+副标题) =====
+  // ===== 2) Writing style tiles =====
   Widget _writingStyleTiles() {
     return Column(
       children: [
@@ -163,7 +190,7 @@ class AIPreferenceSection extends StatelessWidget {
     );
   }
 
-  // ===== 3) Handle unclear details tiles (主+副标题) =====
+  // ===== 3) Handle unclear details tiles =====
   Widget _unclearTiles() {
     return Column(
       children: [
@@ -191,7 +218,7 @@ class AIPreferenceSection extends StatelessWidget {
     );
   }
 
-  // ===== 4) Focus areas (multi-select chips, 只展示你要求的 4 个) =====
+  // ===== 4) Focus areas chips =====
   Widget _focusChips() {
     const allowed = <FocusArea>[
       FocusArea.events,
@@ -244,9 +271,6 @@ class AIPreferenceSection extends StatelessWidget {
         return 'Why I felt this way (Gratitude)';
       case FocusArea.tasks:
         return 'What I want to do (Task)';
-      default:
-        // 你如果 model 里还有其他 FocusArea（比如 growth），这里不展示
-        return a.name;
     }
   }
 

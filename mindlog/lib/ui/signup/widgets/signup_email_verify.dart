@@ -6,7 +6,11 @@ class SignupEmailVerifyPage extends StatefulWidget {
   final String email;
   final String password;
 
-  const SignupEmailVerifyPage({super.key, required this.email, required this.password});
+  const SignupEmailVerifyPage({
+    super.key,
+    required this.email,
+    required this.password,
+  });
 
   @override
   State<SignupEmailVerifyPage> createState() => _SignupEmailVerifyPageState();
@@ -19,14 +23,20 @@ class _SignupEmailVerifyPageState extends State<SignupEmailVerifyPage> {
   @override
   void initState() {
     super.initState();
-    vm = SignupEmailVerifyViewModel(email: widget.email, password: widget.password);
+    vm = SignupEmailVerifyViewModel(
+      email: widget.email,
+      password: widget.password,
+    );
     vm.addListener(_onVmChanged);
   }
 
   void _onVmChanged() {
     final msg = vm.errorMessage;
     if (msg != null && msg.isNotEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg)),
+      );
+      vm.clearError();
     }
     if (mounted) setState(() {});
   }
@@ -43,7 +53,6 @@ class _SignupEmailVerifyPageState extends State<SignupEmailVerifyPage> {
 
   void _handleDigitChanged(int index, String v) {
     if (v.length > 1) {
-      // If user pasted, keep last char
       vm.codeControllers[index].text = v.characters.last;
       vm.codeControllers[index].selection = TextSelection.fromPosition(
         const TextPosition(offset: 1),
@@ -53,10 +62,7 @@ class _SignupEmailVerifyPageState extends State<SignupEmailVerifyPage> {
     if (v.isNotEmpty && index < 5) {
       _nodes[index + 1].requestFocus();
     }
-    if (v.isEmpty && index > 0) {
-      // optional: move back on delete
-      // _nodes[index - 1].requestFocus();
-    }
+
     setState(() {});
   }
 
@@ -73,7 +79,6 @@ class _SignupEmailVerifyPageState extends State<SignupEmailVerifyPage> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               const SizedBox(height: 32),
-
               Container(
                 width: 72,
                 height: 72,
@@ -82,12 +87,14 @@ class _SignupEmailVerifyPageState extends State<SignupEmailVerifyPage> {
                   borderRadius: BorderRadius.circular(36),
                 ),
                 child: const Center(
-                  child: Icon(Icons.check_circle, color: Color(0xFF16A34A), size: 34),
+                  child: Icon(
+                    Icons.check_circle,
+                    color: Color(0xFF16A34A),
+                    size: 34,
+                  ),
                 ),
               ),
-
               const SizedBox(height: 24),
-
               const Text(
                 'Verify Your Email',
                 style: TextStyle(
@@ -96,9 +103,7 @@ class _SignupEmailVerifyPageState extends State<SignupEmailVerifyPage> {
                   color: Color(0xFF0F172A),
                 ),
               ),
-
               const SizedBox(height: 10),
-
               const Text(
                 'Enter the verification code sent to',
                 style: TextStyle(
@@ -107,9 +112,7 @@ class _SignupEmailVerifyPageState extends State<SignupEmailVerifyPage> {
                   color: Color(0xFF64748B),
                 ),
               ),
-
               const SizedBox(height: 6),
-
               Text(
                 email,
                 style: const TextStyle(
@@ -118,9 +121,7 @@ class _SignupEmailVerifyPageState extends State<SignupEmailVerifyPage> {
                   color: Color(0xFF2563EB),
                 ),
               ),
-
               const SizedBox(height: 28),
-
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: List.generate(6, (i) {
@@ -141,11 +142,16 @@ class _SignupEmailVerifyPageState extends State<SignupEmailVerifyPage> {
                           fillColor: const Color(0xFFF8FAFC),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                            borderSide: const BorderSide(
+                              color: Color(0xFFE2E8F0),
+                            ),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Color(0xFF2563EB), width: 2),
+                            borderSide: const BorderSide(
+                              color: Color(0xFF2563EB),
+                              width: 2,
+                            ),
                           ),
                         ),
                         onChanged: (v) => _handleDigitChanged(i, v),
@@ -154,9 +160,7 @@ class _SignupEmailVerifyPageState extends State<SignupEmailVerifyPage> {
                   );
                 }),
               ),
-
               const SizedBox(height: 28),
-
               SizedBox(
                 width: double.infinity,
                 height: 52,
@@ -166,7 +170,6 @@ class _SignupEmailVerifyPageState extends State<SignupEmailVerifyPage> {
                       : () async {
                           await vm.verify(
                             onVerified: () {
-                              // 这里先跳到 onboarding 第一步
                               context.go('/onboarding/nickname');
                             },
                           );
@@ -196,14 +199,18 @@ class _SignupEmailVerifyPageState extends State<SignupEmailVerifyPage> {
                         ),
                 ),
               ),
-
               const SizedBox(height: 18),
-
               TextButton(
                 onPressed: vm.isLoading
                     ? null
                     : () async {
                         await vm.resendCode();
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Verification code resent.'),
+                          ),
+                        );
                       },
                 child: const Text(
                   'Resend code',
@@ -214,9 +221,7 @@ class _SignupEmailVerifyPageState extends State<SignupEmailVerifyPage> {
                   ),
                 ),
               ),
-
               const Spacer(),
-
               TextButton(
                 onPressed: () => context.go('/signup'),
                 child: const Text(

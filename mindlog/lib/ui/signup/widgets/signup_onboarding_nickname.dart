@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../view_models/signup_onboarding_view_model.dart';
 import 'signup_onboarding_avatar.dart';
 import 'signup_onboarding_scaffold.dart';
+import 'package:go_router/go_router.dart';
 
 class SignupOnboardingNicknamePage extends StatefulWidget {
   final SignupOnboardingData data;
@@ -20,41 +20,49 @@ class SignupOnboardingNicknamePage extends StatefulWidget {
 
 class _SignupOnboardingNicknamePageState
     extends State<SignupOnboardingNicknamePage> {
+  late final SignupOnboardingViewModel viewModel;
   late final TextEditingController _controller;
 
   @override
   void initState() {
     super.initState();
 
-    final vm = context.read<SignupOnboardingViewModel>();
-    final initialNickname = widget.data.nickname ?? vm.nickname ?? '';
+    viewModel = SignupOnboardingViewModel();
+    viewModel.addListener(_onViewModelChanged);
 
+    final initialNickname = widget.data.nickname ?? viewModel.nickname ?? '';
     _controller = TextEditingController(text: initialNickname);
+  }
+
+  void _onViewModelChanged() {
+    final msg = viewModel.errorMessage;
+    if (msg != null && msg.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg)),
+      );
+      viewModel.clearError();
+    }
+
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   @override
   void dispose() {
+    viewModel.removeListener(_onViewModelChanged);
+    viewModel.dispose();
     _controller.dispose();
     super.dispose();
   }
 
   Future<void> _goNext() async {
-    final vm = context.read<SignupOnboardingViewModel>();
     final nickname = _controller.text.trim();
 
-    vm.setNickname(nickname);
+    viewModel.setNickname(nickname);
 
-    final ok = await vm.saveNickname();
-    if (!mounted) return;
-
-    if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(vm.errorMessage ?? 'Failed to save nickname.'),
-        ),
-      );
-      return;
-    }
+    final ok = await viewModel.saveNickname();
+    if (!mounted || !ok) return;
 
     final nextData = widget.data.copyWith(
       nickname: nickname.isEmpty ? null : nickname,
@@ -68,33 +76,33 @@ class _SignupOnboardingNicknamePageState
     );
   }
 
-  void _skip() {
-    final vm = context.read<SignupOnboardingViewModel>();
-    vm.setNickname('');
+  Future<void> _skip() async {
+  final ok = await viewModel.skipToTimelineAndFillDefaults(
+    nickname: 'User',
+    avatarPath: null,
+    aiTone: 'neutral',
+    writingStyle: 'like myself',
+    handleUnclear: 'use only what I say',
+    focusAreas: const ['events'],
+    insightDepth: 'summary_only',
+  );
 
-    final nextData = widget.data.copyWith(nickname: null);
+  if (!mounted || !ok) return;
 
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => SignupOnboardingAvatarPage(data: nextData),
-      ),
-    );
-  }
+  context.go('/timeline');
+}
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<SignupOnboardingViewModel>();
-
     return SignupOnboardingScaffold(
       step: 1,
       icon: Icons.person_outline,
       title: 'What should we call you?',
       subtitle: 'This will personalize your journal experience.',
       showBack: false,
-      onNext: vm.isLoading ? () {} : _goNext,
-      onSkip: vm.isLoading ? null : _skip,
-      nextEnabled: !vm.isLoading,
+      onNext: viewModel.isLoading ? () {} : _goNext,
+      onSkip: viewModel.isLoading ? null : _skip,
+      nextEnabled: !viewModel.isLoading,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -110,7 +118,7 @@ class _SignupOnboardingNicknamePageState
           const SizedBox(height: 8),
           TextField(
             controller: _controller,
-            enabled: !vm.isLoading,
+            enabled: !viewModel.isLoading,
             decoration: InputDecoration(
               hintText: 'Enter your nickname',
               filled: true,
@@ -132,7 +140,7 @@ class _SignupOnboardingNicknamePageState
               ),
             ),
           ),
-          if (vm.isLoading) ...[
+          if (viewModel.isLoading) ...[
             const SizedBox(height: 16),
             const Center(child: CircularProgressIndicator()),
           ],

@@ -1,6 +1,8 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../../data/model/user_preferences.dart';
+import '../view_models/signup_onboarding_view_model.dart';
 import 'signup_onboarding_scaffold.dart';
 
 class SignupOnboardingInsightPage extends StatefulWidget {
@@ -18,30 +20,71 @@ class SignupOnboardingInsightPage extends StatefulWidget {
 
 class _SignupOnboardingInsightPageState
     extends State<SignupOnboardingInsightPage> {
-  String? _selected;
+  late final SignupOnboardingViewModel viewModel;
+  InsightDepth _selected = InsightDepth.summaryOnly;
 
   @override
   void initState() {
     super.initState();
-    _selected = widget.data.insightDepth;
+
+    viewModel = SignupOnboardingViewModel();
+    viewModel.addListener(_onViewModelChanged);
+
+    _selected =
+        InsightDepthDb.fromDb(widget.data.insightDepth) ??
+        InsightDepth.summaryOnly;
+
+    viewModel.setInsightDepth(_selected);
   }
 
-  void _complete() {
-    final finalData = widget.data.copyWith(insightDepth: _selected);
+  void _onViewModelChanged() {
+    final msg = viewModel.errorMessage;
+    if (msg != null && msg.isNotEmpty && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg)),
+      );
+      viewModel.clearError();
+    }
 
-    debugPrint('Onboarding complete:');
-    debugPrint('nickname: ${finalData.nickname}');
-    debugPrint('avatarPath: ${finalData.avatarPath}');
-    debugPrint('aiTone: ${finalData.aiTone}');
-    debugPrint('writingStyle: ${finalData.writingStyle}');
-    debugPrint('handleUnclear: ${finalData.handleUnclear}');
-    debugPrint('focusAreas: ${finalData.focusAreas}');
-    debugPrint('insightDepth: ${finalData.insightDepth}');
+    if (mounted) {
+      setState(() {});
+    }
+  }
 
-    // TODO:
-    // 1. save profile + preferences into your repository
-    // 2. mark onboarding complete
-    context.go('/timeline');
+  Future<void> _complete() async {
+    viewModel.setInsightDepth(_selected);
+
+    final ok = await viewModel.saveInsightDepth();
+    if (!mounted || !ok) return;
+
+    final finalData = widget.data.copyWith(
+      insightDepth: _selected.db,
+    );
+
+    context.go('/timeline', extra: finalData);
+  }
+
+Future<void> _skip() async {
+  final ok = await viewModel.skipToTimelineAndFillDefaults(
+    nickname: widget.data.nickname,
+    avatarPath: widget.data.avatarPath,
+    aiTone: widget.data.aiTone,
+    writingStyle: widget.data.writingStyle,
+    handleUnclear: widget.data.handleUnclear,
+    focusAreas: widget.data.focusAreas,
+    insightDepth: 'summary_only',
+  );
+
+  if (!mounted || !ok) return;
+
+  context.go('/timeline');
+}
+
+  @override
+  void dispose() {
+    viewModel.removeListener(_onViewModelChanged);
+    viewModel.dispose();
+    super.dispose();
   }
 
   @override
@@ -51,32 +94,46 @@ class _SignupOnboardingInsightPageState
       icon: Icons.trending_up,
       title: 'AI insight depth',
       subtitle: 'How much analysis would you like over time?',
-      onBack: () => Navigator.pop(context),
-      onNext: _complete,
-      onSkip: _complete,
-      nextLabel: 'Complete',
+      onBack: viewModel.isLoading ? null : () => Navigator.pop(context),
+      onNext: viewModel.isLoading ? () {} : _complete,
+      onSkip: viewModel.isLoading ? null : _skip,
+      nextLabel: viewModel.isLoading ? 'Saving...' : 'Complete',
+      nextEnabled: !viewModel.isLoading,
       child: Column(
         children: [
           SignupOptionCard(
             title: 'Summary only',
             subtitle: 'Just emotion tags',
-            selected: _selected == 'summary_only',
-            onTap: () => setState(() => _selected = 'summary_only'),
+            selected: _selected == InsightDepth.summaryOnly,
+            onTap: () {
+              setState(() => _selected = InsightDepth.summaryOnly);
+              viewModel.setInsightDepth(_selected);
+            },
           ),
           const SizedBox(height: 14),
           SignupOptionCard(
             title: 'Plus patterns',
             subtitle: 'See causes and trends',
-            selected: _selected == 'plus_patterns',
-            onTap: () => setState(() => _selected = 'plus_patterns'),
+            selected: _selected == InsightDepth.plusPatterns,
+            onTap: () {
+              setState(() => _selected = InsightDepth.plusPatterns);
+              viewModel.setInsightDepth(_selected);
+            },
           ),
           const SizedBox(height: 14),
           SignupOptionCard(
             title: 'Plus suggestions',
             subtitle: 'Get action ideas',
-            selected: _selected == 'plus_suggestions',
-            onTap: () => setState(() => _selected = 'plus_suggestions'),
+            selected: _selected == InsightDepth.plusSuggestions,
+            onTap: () {
+              setState(() => _selected = InsightDepth.plusSuggestions);
+              viewModel.setInsightDepth(_selected);
+            },
           ),
+          if (viewModel.isLoading) ...[
+            const SizedBox(height: 20),
+            const CircularProgressIndicator(),
+          ],
         ],
       ),
     );

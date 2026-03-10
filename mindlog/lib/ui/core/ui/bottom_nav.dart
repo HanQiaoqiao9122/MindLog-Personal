@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../routing/app_view.dart';
+import "diary_button.dart";
 
 class BottomNav extends StatelessWidget {
   final AppView currentView;
@@ -13,36 +14,47 @@ class BottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Colors.grey.shade200)),
+    return SizedBox(
+  height: 96, 
+  child: Stack(
+    clipBehavior: Clip.none,
+    alignment: Alignment.bottomCenter,
+    children: [
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _item(
+              icon: Icons.history,
+              label: 'Timeline',
+              active: currentView == AppView.timeline,
+              onTap: () => onTap(AppView.timeline),
+            ),
+            const SizedBox(width: 72), 
+            _item(
+              icon: Icons.bar_chart,
+              label: 'Insights',
+              active: currentView == AppView.insights,
+              onTap: () => onTap(AppView.insights),
+            ),
+          ],
+        ),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          _item(
-            icon: Icons.history,
-            label: 'Timeline',
-            active: currentView == AppView.timeline,
-            onTap: () => onTap(AppView.timeline),
-          ),
-          FloatingActionButton(
-            elevation: 4,
-            backgroundColor: Colors.blue,
-            onPressed: () => onTap(AppView.capture),
-            child: const Icon(Icons.add),
-          ),
-          _item(
-            icon: Icons.bar_chart,
-            label: 'Insights',
-            active: currentView == AppView.insights,
-            onTap: () => onTap(AppView.insights),
-          ),
-        ],
+
+      
+      Positioned(
+        bottom: 36,
+        child: DiaryButton(
+          onTap: () => onTap(AppView.capture),
+        ),
       ),
-    );
+    ],
+  ),
+);
   }
 
   Widget _item({
@@ -56,14 +68,14 @@ class BottomNav extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: active ? Colors.blue : Colors.grey),
+          Icon(icon, color: active ? Color(0xFF155DFC) : Color(0xFF98A8BE)),
           const SizedBox(height: 4),
           Text(
             label,
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.bold,
-              color: active ? Colors.blue : Colors.grey,
+              color: active ? Color(0xFF155DFC) : Color(0xFF98A8BE),
             ),
           ),
         ],

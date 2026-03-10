@@ -3,4 +3,5 @@ enum AppView {
   timeline,
   capture,
   insights,
+  profile,
 }

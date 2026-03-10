@@ -69,7 +69,7 @@ enum HandleUnclear { useOnlyWhatISay, lightlyFillGaps, polishLikeDiary }
 extension HandleUnclearDb on HandleUnclear {
   /// NOTE: keep EXACT strings to match your current DB values
   String get db => switch (this) {
-    HandleUnclear.useOnlyWhatISay => 'use only what I say',
+    HandleUnclear.useOnlyWhatISay => 'use only what i say',
     HandleUnclear.lightlyFillGaps => 'lightly fill gaps',
     HandleUnclear.polishLikeDiary => 'polish like a diary',
   };

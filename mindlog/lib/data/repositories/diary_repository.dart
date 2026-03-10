@@ -300,7 +300,7 @@ class DiaryRepository implements IDiaryRepository {
   final IDiaryRemoteDataSource _remote;
 
   /// Current device image cache
-  final IDiaryImageLocalDataSource _imageLocal;
+  final IDiaryImageLocalDataSource? _imageLocal;
 
   /// Upload local cached image -> storage
   final IDiaryImageUploader? _uploader;
@@ -323,7 +323,7 @@ class DiaryRepository implements IDiaryRepository {
   DiaryRepository({
     required IDiaryLocalDataSource local,
     required IDiaryRemoteDataSource remote,
-    required IDiaryImageLocalDataSource imageLocal,
+    IDiaryImageLocalDataSource? imageLocal,
     IDiaryImageUploader? uploader,
     IDiaryImageDownloader? downloader,
     IDiaryImageFileManager? fileManager,
@@ -911,10 +911,10 @@ class DiaryRepository implements IDiaryRepository {
     final remoteImages = await _remote.fetchDiaryImages(diaryId: diaryId);
 
     if (remoteImages.isEmpty) {
-      return _imageLocal.getImagesByDiaryId(diaryId);
+      return (await _imageLocal?.getImagesByDiaryId(diaryId)) ?? [];
     }
 
-    final cached = await _imageLocal.getImagesByDiaryId(diaryId);
+    final cached = (await _imageLocal?.getImagesByDiaryId(diaryId)) ?? [];
     final cacheMap = <String, DiaryImage>{
       for (final img in cached) '${img.diaryId}|${img.remotePath}': img,
     };
@@ -930,7 +930,7 @@ class DiaryRepository implements IDiaryRepository {
           localPath: cachedImg.localPath,
           cameraPath: cachedImg.cameraPath,
         );
-        await _imageLocal.upsertImage(merged);
+        await _imageLocal?.upsertImage(merged);
         result.add(merged);
         continue;
       }
@@ -952,7 +952,7 @@ class DiaryRepository implements IDiaryRepository {
         cameraPath: cachedImg?.cameraPath,
       );
 
-      await _imageLocal.upsertImage(merged);
+      await _imageLocal?.upsertImage(merged);
       result.add(merged);
     }
 
@@ -964,7 +964,7 @@ class DiaryRepository implements IDiaryRepository {
     try {
       await _remote.deleteDiaryImage(imageId: imageId);
     } finally {
-      await _imageLocal.deleteImageById(imageId);
+      await _imageLocal?.deleteImageById(imageId);
     }
   }
 
@@ -1049,7 +1049,7 @@ class DiaryRepository implements IDiaryRepository {
         storagePath: remotePath,
       );
 
-      await _imageLocal.upsertImage(
+      await _imageLocal?.upsertImage(
         inserted.copyWith(localPath: p.localPath, cameraPath: p.cameraPath),
       );
 
@@ -1078,7 +1078,7 @@ class DiaryRepository implements IDiaryRepository {
     }
 
     if (existing != null && !existing.id.startsWith('local_')) {
-      await _imageLocal.deleteImagesByDiaryId(existing.id);
+      await _imageLocal?.deleteImagesByDiaryId(existing.id);
     }
 
     final current = List<DiaryEntry>.from(_entries.value);

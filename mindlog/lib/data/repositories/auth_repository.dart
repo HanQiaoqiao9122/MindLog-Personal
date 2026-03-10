@@ -247,9 +247,6 @@ Future<SignUpFlowResult> startSignUpFlow(
     if (v.isEmpty) return;
     await _localStorage.setLastLoginEmail(v);
   }
-  Future<void> clearLastLoginEmail() async {
-  await _localStorage.setLastLoginEmail('');
-}
 
   @override
   Future<String?> getLastLoginEmail() {

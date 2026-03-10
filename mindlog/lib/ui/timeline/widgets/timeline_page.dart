@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../data/model/diary_entry.dart';
 import '../../../data/repositories/diary_repository.dart';
 import '../view_models/timeline_view_models.dart';
 
@@ -60,21 +61,9 @@ class _TimelineBodyState extends State<_TimelineBody> {
               separatorBuilder: (_, __) => const SizedBox(height: 0),
               itemBuilder: (context, index) {
                 final entry = list[index];
-
-                // ✅ mimic Detail: "fetch images if needed" (async + cached)
-                // Call without await; VM guards duplicates.
-                vm.fetchImagesIfNeeded(entry);
-
-                final urls = vm.imageUrlsForDiary(entry.id);
-                final loading = vm.isLoadingImagesForDiary(entry.id);
-
-                return TimelineEntry(
-                  title: entry.title ?? '',
-                  content: (entry.finalBody ?? entry.generatedBody ?? entry.content).trim(),
-                  emoji: entry.emoji,
-                  date: entry.entryDate,
-                  imageUrls: urls,
-                  isLoadingImages: loading,
+                return _TimelineEntryItem(
+                  entry: entry,
+                  viewModel: vm,
                   onTap: () => context.push("/detail", extra: entry),
                 );
               },
@@ -118,5 +107,53 @@ class _TimelineBodyState extends State<_TimelineBody> {
     if (selected != null) {
       viewModel.setSelectedRange(selected);
     }
+  }
+}
+
+class _TimelineEntryItem extends StatefulWidget {
+  final DiaryEntry entry;
+  final TimelineViewModel viewModel;
+  final VoidCallback onTap;
+
+  const _TimelineEntryItem({
+    required this.entry,
+    required this.viewModel,
+    required this.onTap,
+  });
+
+  @override
+  State<_TimelineEntryItem> createState() => _TimelineEntryItemState();
+}
+
+class _TimelineEntryItemState extends State<_TimelineEntryItem> {
+  @override
+  void initState() {
+    super.initState();
+    widget.viewModel.fetchImagesIfNeeded(widget.entry);
+  }
+
+  @override
+  void didUpdateWidget(covariant _TimelineEntryItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.entry.id != widget.entry.id) {
+      widget.viewModel.fetchImagesIfNeeded(widget.entry);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final entry = widget.entry;
+    final urls = widget.viewModel.imageUrlsForDiary(entry.id);
+    final loading = widget.viewModel.isLoadingImagesForDiary(entry.id);
+
+    return TimelineEntry(
+      title: entry.title ?? '',
+      content: (entry.finalBody ?? entry.generatedBody ?? entry.content).trim(),
+      emoji: entry.emoji,
+      date: entry.entryDate,
+      imageUrls: urls,
+      isLoadingImages: loading,
+      onTap: widget.onTap,
+    );
   }
 }

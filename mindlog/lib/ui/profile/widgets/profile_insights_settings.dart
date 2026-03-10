@@ -9,37 +9,52 @@ class InsightsSettingsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final disabled = !vm.hasLoadedPreferences || vm.isLoadingPreferences;
+
     return ProfileSection(
       title: 'AI insight depth',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'How much analysis would you like over time?',
-            style: TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.w500),
-          ),
-          const SizedBox(height: 14),
+      child: AbsorbPointer(
+        absorbing: disabled,
+        child: Opacity(
+          opacity: disabled ? 0.6 : 1,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (disabled) ...[
+                const LinearProgressIndicator(minHeight: 2),
+                const SizedBox(height: 14),
+              ],
+              const Text(
+                'How much analysis would you like over time?',
+                style: TextStyle(
+                  color: Color(0xFF94A3B8),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 14),
 
-          _insightTile(
-            depth: InsightDepth.summaryOnly,
-            title: 'Summary only',
-            subtitle: 'Just emotion tags',
-          ),
-          const SizedBox(height: 12),
+              _insightTile(
+                depth: InsightDepth.summaryOnly,
+                title: 'Summary only',
+                subtitle: 'Just emotion tags',
+              ),
+              const SizedBox(height: 12),
 
-          _insightTile(
-            depth: InsightDepth.plusPatterns,
-            title: 'Plus patterns',
-            subtitle: 'See causes and trends',
-          ),
-          const SizedBox(height: 12),
+              _insightTile(
+                depth: InsightDepth.plusPatterns,
+                title: 'Plus patterns',
+                subtitle: 'See causes and trends',
+              ),
+              const SizedBox(height: 12),
 
-          _insightTile(
-            depth: InsightDepth.plusSuggestions,
-            title: 'Plus suggestions',
-            subtitle: 'Get action ideas',
+              _insightTile(
+                depth: InsightDepth.plusSuggestions,
+                title: 'Plus suggestions',
+                subtitle: 'Get action ideas',
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

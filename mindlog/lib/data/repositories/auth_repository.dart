@@ -65,7 +65,7 @@ abstract class IAuthRepository {
 class AuthRepository implements IAuthRepository {
   final SupabaseClient _client = SupabaseService.client;
   final ILocalStorageService _localStorage = LocalStorageService();
-  static const bool kBypassEmailVerifyForDebug = true;
+  static const bool kBypassEmailVerifyForDebug = false;
 
   @override
   Future<AuthResponse> signIn(String email, String password) async {

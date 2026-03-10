@@ -30,10 +30,10 @@ enum WritingStyle { likeMyself, likeBetterMe, likeSkilledWriter, likeRecorder }
 extension WritingStyleDb on WritingStyle {
   /// NOTE: keep EXACT strings to match your current DB values
   String get db => switch (this) {
-    WritingStyle.likeMyself => 'Like myself',
-    WritingStyle.likeBetterMe => 'Like a better me',
-    WritingStyle.likeSkilledWriter => 'Like a skilled writer',
-    WritingStyle.likeRecorder => 'Like a recorder',
+    WritingStyle.likeMyself => 'like myself',
+    WritingStyle.likeBetterMe => 'like a better me',
+    WritingStyle.likeSkilledWriter => 'like a skilled writer',
+    WritingStyle.likeRecorder => 'like a recorder',
   };
 
   static WritingStyle? fromDb(String? v) {
@@ -69,9 +69,9 @@ enum HandleUnclear { useOnlyWhatISay, lightlyFillGaps, polishLikeDiary }
 extension HandleUnclearDb on HandleUnclear {
   /// NOTE: keep EXACT strings to match your current DB values
   String get db => switch (this) {
-    HandleUnclear.useOnlyWhatISay => 'Use only what I say',
-    HandleUnclear.lightlyFillGaps => 'Lightly fill gaps',
-    HandleUnclear.polishLikeDiary => 'Polish like a diary',
+    HandleUnclear.useOnlyWhatISay => 'use only what I say',
+    HandleUnclear.lightlyFillGaps => 'lightly fill gaps',
+    HandleUnclear.polishLikeDiary => 'polish like a diary',
   };
 
   static HandleUnclear? fromDb(String? v) {
@@ -89,8 +89,8 @@ extension InsightDepthDb on InsightDepth {
   /// NOTE: keep EXACT strings to match your current DB values
   String get db => switch (this) {
     InsightDepth.summaryOnly => 'summary_only',
-    InsightDepth.plusPatterns => 'Plus patterns',
-    InsightDepth.plusSuggestions => 'Plus suggestions',
+    InsightDepth.plusPatterns => 'plus patterns',
+    InsightDepth.plusSuggestions => 'plus suggestions',
   };
 
   static InsightDepth? fromDb(String? v) {

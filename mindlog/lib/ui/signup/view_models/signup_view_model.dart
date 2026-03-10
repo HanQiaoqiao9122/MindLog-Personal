@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../../data/repositories/signup_guard_repository.dart';
+import '../../../data/repositories/auth_repository.dart';
 
 class SignupViewModel extends ChangeNotifier {
-  final SupabaseClient _supabase = Supabase.instance.client;
-  final ISignupGuardRepository _signupGuardRepository;
+  final IAuthRepository _authRepository;
 
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
@@ -12,15 +10,19 @@ class SignupViewModel extends ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
 
-  SignupViewModel({ISignupGuardRepository? signupGuardRepository})
-      : _signupGuardRepository =
-            signupGuardRepository ?? SignupGuardRepository();
+  SignupViewModel({IAuthRepository? authRepository})
+      : _authRepository = authRepository ?? AuthRepository();
 
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
   void clearPassword() {
     passwordController.clear();
+    notifyListeners();
+  }
+
+  void clearError() {
+    _errorMessage = null;
     notifyListeners();
   }
 
@@ -35,23 +37,21 @@ class SignupViewModel extends ChangeNotifier {
     return reg.hasMatch(password);
   }
 
-  Future<void> sendVerificationCode({
-    required VoidCallback onCodeSent,
-  }) async {
+  Future<SignUpFlowResult?> startSignup() async {
     final email = emailController.text.trim();
-    final password = passwordController.text.trim();
+    final password = passwordController.text;
 
     if (!isValidEmail(email)) {
-      _errorMessage = "Please enter a valid email address.";
+      _errorMessage = 'Please enter a valid email address.';
       notifyListeners();
-      return;
+      return null;
     }
 
     if (!isValidPassword(password)) {
       _errorMessage =
-          "Password must be at least 8 characters and include uppercase, lowercase, number, and symbol.";
+          'Password must be at least 8 characters and include uppercase, lowercase, number, and symbol.';
       notifyListeners();
-      return;
+      return null;
     }
 
     _isLoading = true;
@@ -59,23 +59,11 @@ class SignupViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final exists = await _signupGuardRepository.checkEmailExists(email);
-      if (exists) {
-        _errorMessage = 'This email is already registered.';
-        _isLoading = false;
-        notifyListeners();
-        return;
-      }
-
-      await _supabase.auth.signInWithOtp(
-        email: email,
-      );
-
-      onCodeSent();
-    } on AuthException catch (e) {
-      _errorMessage = e.message;
+      final result = await _authRepository.startSignUpFlow(email, password);
+      return result;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      return null;
     } finally {
       _isLoading = false;
       notifyListeners();

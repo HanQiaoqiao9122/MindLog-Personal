@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:provider/provider.dart';
 
 import '../view_models/signup_onboarding_view_model.dart';
 import 'signup_onboarding_ai_tone.dart';
@@ -24,19 +23,36 @@ class SignupOnboardingAvatarPage extends StatefulWidget {
 class _SignupOnboardingAvatarPageState
     extends State<SignupOnboardingAvatarPage> {
   final ImagePicker _picker = ImagePicker();
+
+  late final SignupOnboardingViewModel viewModel;
   String? _avatarPath;
 
   @override
   void initState() {
     super.initState();
 
-    final vm = context.read<SignupOnboardingViewModel>();
-    _avatarPath = widget.data.avatarPath ?? vm.avatarPath;
+    viewModel = SignupOnboardingViewModel();
+    viewModel.addListener(_onViewModelChanged);
+
+    _avatarPath = widget.data.avatarPath ?? viewModel.avatarPath;
+  }
+
+  void _onViewModelChanged() {
+    final msg = viewModel.errorMessage;
+    if (msg != null && msg.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg)),
+      );
+      viewModel.clearError();
+    }
+
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   Future<void> _pickImage() async {
-    final vm = context.read<SignupOnboardingViewModel>();
-    if (vm.isLoading) return;
+    if (viewModel.isLoading) return;
 
     final file = await _picker.pickImage(source: ImageSource.gallery);
     if (file == null) return;
@@ -45,25 +61,14 @@ class _SignupOnboardingAvatarPageState
       _avatarPath = file.path;
     });
 
-    vm.setAvatarPath(file.path);
+    viewModel.setAvatarPath(file.path);
   }
 
   Future<void> _goNext() async {
-    final vm = context.read<SignupOnboardingViewModel>();
+    viewModel.setAvatarPath(_avatarPath);
 
-    vm.setAvatarPath(_avatarPath);
-
-    final ok = await vm.saveAvatar();
-    if (!mounted) return;
-
-    if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(vm.errorMessage ?? 'Failed to save avatar.'),
-        ),
-      );
-      return;
-    }
+    final ok = await viewModel.saveAvatar();
+    if (!mounted || !ok) return;
 
     final nextData = widget.data.copyWith(avatarPath: _avatarPath);
 
@@ -76,8 +81,7 @@ class _SignupOnboardingAvatarPageState
   }
 
   void _skip() {
-    final vm = context.read<SignupOnboardingViewModel>();
-    vm.setAvatarPath(null);
+    viewModel.setAvatarPath(null);
 
     final nextData = widget.data.copyWith(avatarPath: null);
 
@@ -90,18 +94,23 @@ class _SignupOnboardingAvatarPageState
   }
 
   @override
-  Widget build(BuildContext context) {
-    final vm = context.watch<SignupOnboardingViewModel>();
+  void dispose() {
+    viewModel.removeListener(_onViewModelChanged);
+    viewModel.dispose();
+    super.dispose();
+  }
 
+  @override
+  Widget build(BuildContext context) {
     return SignupOnboardingScaffold(
       step: 2,
       icon: Icons.image_outlined,
       title: 'Add a profile photo',
       subtitle: 'Upload a custom avatar or keep the default.',
-      onBack: vm.isLoading ? null : () => Navigator.pop(context),
-      onNext: vm.isLoading ? () {} : _goNext,
-      onSkip: vm.isLoading ? null : _skip,
-      nextEnabled: !vm.isLoading,
+      onBack: viewModel.isLoading ? null : () => Navigator.pop(context),
+      onNext: viewModel.isLoading ? () {} : _goNext,
+      onSkip: viewModel.isLoading ? null : _skip,
+      nextEnabled: !viewModel.isLoading,
       child: Column(
         children: [
           Container(
@@ -136,7 +145,7 @@ class _SignupOnboardingAvatarPageState
             width: 190,
             height: 56,
             child: OutlinedButton(
-              onPressed: vm.isLoading ? null : _pickImage,
+              onPressed: viewModel.isLoading ? null : _pickImage,
               style: OutlinedButton.styleFrom(
                 backgroundColor: Colors.white,
                 side: const BorderSide(color: Color(0xFFE2E8F0)),
@@ -154,7 +163,7 @@ class _SignupOnboardingAvatarPageState
               ),
             ),
           ),
-          if (vm.isLoading) ...[
+          if (viewModel.isLoading) ...[
             const SizedBox(height: 20),
             const CircularProgressIndicator(),
           ],

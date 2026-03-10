@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../data/repositories/auth_repository.dart';
 
 class SignupEmailVerifyViewModel extends ChangeNotifier {
-  final SupabaseClient _supabase = Supabase.instance.client;
+  final IAuthRepository _authRepository;
 
   final String email;
   final String password;
@@ -19,7 +19,8 @@ class SignupEmailVerifyViewModel extends ChangeNotifier {
   SignupEmailVerifyViewModel({
     required this.email,
     required this.password,
-  });
+    IAuthRepository? authRepository,
+  }) : _authRepository = authRepository ?? AuthRepository();
 
   String get code => codeControllers.map((c) => c.text.trim()).join();
 
@@ -37,13 +38,9 @@ class SignupEmailVerifyViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _supabase.auth.signInWithOtp(
-        email: email,
-      );
-    } on AuthException catch (e) {
-      _errorMessage = e.message;
+      await _authRepository.resendSignupOtp(email);
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -56,7 +53,7 @@ class SignupEmailVerifyViewModel extends ChangeNotifier {
     final token = code;
 
     if (token.length != 6) {
-      _errorMessage = "Please enter the 6-digit code.";
+      _errorMessage = 'Please enter the 6-digit code.';
       notifyListeners();
       return;
     }
@@ -66,24 +63,14 @@ class SignupEmailVerifyViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // 验证邮箱
-      await _supabase.auth.verifyOTP(
-        type: OtpType.email,
+      await _authRepository.verifySignupOtp(
         email: email,
         token: token,
       );
 
-      // 验证成功后创建用户
-      await _supabase.auth.signUp(
-        email: email,
-        password: password,
-      );
-
       onVerified();
-    } on AuthException catch (e) {
-      _errorMessage = e.message;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
     } finally {
       _isLoading = false;
       notifyListeners();

@@ -4,10 +4,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/supabase_service.dart';
 import '../services/local_storage_service.dart';
+import 'package:flutter/foundation.dart';
 
 enum SignUpFlowStatus {
   verifyRequired, // new user OR already registered but not verified
   forgotPasswordRequired, // already registered and likely verified
+  successDirect, 
 }
 
 class SignUpFlowResult {
@@ -63,6 +65,7 @@ abstract class IAuthRepository {
 class AuthRepository implements IAuthRepository {
   final SupabaseClient _client = SupabaseService.client;
   final ILocalStorageService _localStorage = LocalStorageService();
+  static const bool kBypassEmailVerifyForDebug = true;
 
   @override
   Future<AuthResponse> signIn(String email, String password) async {
@@ -106,26 +109,59 @@ class AuthRepository implements IAuthRepository {
   }
 
   @override
-  Future<SignUpFlowResult> startSignUpFlow(
-    String email,
-    String password,
-  ) async {
-    final e = email.trim();
-    final p = password;
+Future<SignUpFlowResult> startSignUpFlow(
+  String email,
+  String password,
+) async {
+  final e = email.trim();
+  final p = password;
 
-    if (e.isEmpty) throw Exception('Email cannot be empty');
-    if (p.isEmpty) throw Exception('Password cannot be empty');
+  if (e.isEmpty) throw Exception('Email cannot be empty');
+  if (p.isEmpty) throw Exception('Password cannot be empty');
 
-    await saveLastLoginEmail(e);
+  await saveLastLoginEmail(e);
 
-    try {
-      final res = await signUp(e, p);
+  try {
+    final res = await signUp(e, p);
 
-      // --- Critical cover:
-      // Some Supabase setups may not throw for existing confirmed users.
-      // Instead, signUp can return an obfuscated / fake user-like object.
-      // If it looks like that kind of response, do NOT send user to verify page.
-      if (_looksLikeObfuscatedExistingUser(res)) {
+    // 开发调试：直接跳过邮箱验证页
+    if (kBypassEmailVerifyForDebug) {
+      return const SignUpFlowResult(
+        status: SignUpFlowStatus.successDirect,
+        message: 'Debug mode: skip email verification.',
+        isNewUser: true,
+      );
+    }
+
+    if (_looksLikeObfuscatedExistingUser(res)) {
+      return const SignUpFlowResult(
+        status: SignUpFlowStatus.forgotPasswordRequired,
+        message:
+            'This email is already registered. Please go to Forgot Password.',
+        isNewUser: false,
+      );
+    }
+
+    return const SignUpFlowResult(
+      status: SignUpFlowStatus.verifyRequired,
+      message:
+          'Signup successful. Verification code has been sent to your email.',
+      isNewUser: true,
+    );
+  } catch (err) {
+    final msg = err.toString().toLowerCase();
+
+    if (_looksLikeAlreadyRegistered(msg)) {
+      try {
+        await resendSignupOtp(e);
+
+        return const SignUpFlowResult(
+          status: SignUpFlowStatus.verifyRequired,
+          message:
+              'This email is already registered but not verified yet. A new verification code has been sent.',
+          isNewUser: false,
+        );
+      } catch (_) {
         return const SignUpFlowResult(
           status: SignUpFlowStatus.forgotPasswordRequired,
           message:
@@ -133,42 +169,11 @@ class AuthRepository implements IAuthRepository {
           isNewUser: false,
         );
       }
-
-      // Normal fresh signup
-      return const SignUpFlowResult(
-        status: SignUpFlowStatus.verifyRequired,
-        message:
-            'Signup successful. Verification code has been sent to your email.',
-        isNewUser: true,
-      );
-    } catch (err) {
-      final msg = err.toString().toLowerCase();
-
-      if (_looksLikeAlreadyRegistered(msg)) {
-        try {
-          await resendSignupOtp(e);
-
-          return const SignUpFlowResult(
-            status: SignUpFlowStatus.verifyRequired,
-            message:
-                'This email is already registered but not verified yet. A new verification code has been sent.',
-            isNewUser: false,
-          );
-        } catch (_) {
-          // Best-effort fallback:
-          // If resend fails here, product-wise we route user to forgot password.
-          return const SignUpFlowResult(
-            status: SignUpFlowStatus.forgotPasswordRequired,
-            message:
-                'This email is already registered. Please go to Forgot Password.',
-            isNewUser: false,
-          );
-        }
-      }
-
-      rethrow;
     }
+
+    rethrow;
   }
+}
 
   @override
   Future<AuthResponse> verifySignupOtp({
@@ -251,10 +256,6 @@ class AuthRepository implements IAuthRepository {
     return _localStorage.getLastLoginEmail();
   }
 
-  @override
-  Future<void> clearLastLoginEmail() async {
-    await _localStorage.setLastLoginEmail('');
-  }
 
   @override
   Future<void> signOut() async {

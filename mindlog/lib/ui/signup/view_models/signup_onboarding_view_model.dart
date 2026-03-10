@@ -1,6 +1,6 @@
 import 'dart:io';
-
 import 'package:flutter/material.dart';
+
 import '../../../data/model/user_preferences.dart';
 import '../../../data/repositories/user_profile_repository.dart';
 import '../../../data/repositories/user_preferences_repository.dart';
@@ -8,12 +8,6 @@ import '../../../data/repositories/user_preferences_repository.dart';
 class SignupOnboardingViewModel extends ChangeNotifier {
   final IUserProfileRepository _profileRepository;
   final IUserPreferencesRepository _preferencesRepository;
-
-  SignupOnboardingViewModel({
-    required IUserProfileRepository profileRepository,
-    required IUserPreferencesRepository preferencesRepository,
-  })  : _profileRepository = profileRepository,
-        _preferencesRepository = preferencesRepository;
 
   bool _isLoading = false;
   String? _errorMessage;
@@ -25,6 +19,13 @@ class SignupOnboardingViewModel extends ChangeNotifier {
   HandleUnclear? _handleUnclear;
   List<FocusArea> _focusAreas = [];
   InsightDepth? _insightDepth;
+
+  SignupOnboardingViewModel({
+    IUserProfileRepository? profileRepository,
+    IUserPreferencesRepository? preferencesRepository,
+  })  : _profileRepository = profileRepository ?? UserProfileRepository(),
+        _preferencesRepository =
+            preferencesRepository ?? UserPreferencesRepository();
 
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
@@ -43,12 +44,14 @@ class SignupOnboardingViewModel extends ChangeNotifier {
   }
 
   void setNickname(String value) {
-    _nickname = value.trim().isEmpty ? null : value.trim();
+    final trimmed = value.trim();
+    _nickname = trimmed.isEmpty ? null : trimmed;
     notifyListeners();
   }
 
   void setAvatarPath(String? path) {
-    _avatarPath = path;
+    final trimmed = path?.trim();
+    _avatarPath = (trimmed == null || trimmed.isEmpty) ? null : trimmed;
     notifyListeners();
   }
 
@@ -68,7 +71,16 @@ class SignupOnboardingViewModel extends ChangeNotifier {
   }
 
   void setFocusAreas(List<FocusArea> values) {
-    _focusAreas = values;
+    _focusAreas = List<FocusArea>.from(values);
+    notifyListeners();
+  }
+
+  void toggleFocusArea(FocusArea area) {
+    if (_focusAreas.contains(area)) {
+      _focusAreas.remove(area);
+    } else {
+      _focusAreas.add(area);
+    }
     notifyListeners();
   }
 
@@ -77,15 +89,17 @@ class SignupOnboardingViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _run(Future<void> Function() action) async {
+  Future<bool> _run(Future<void> Function() action) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
       await action();
+      return true;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      return false;
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -93,74 +107,95 @@ class SignupOnboardingViewModel extends ChangeNotifier {
   }
 
   Future<bool> saveNickname() async {
-    if ((_nickname ?? '').isEmpty) {
+    final nickname = _nickname?.trim() ?? '';
+
+    if (nickname.isEmpty) {
       _errorMessage = 'Nickname cannot be empty.';
       notifyListeners();
       return false;
     }
 
-    await _run(() async {
+    return _run(() async {
       await _profileRepository.ensure();
-      await _profileRepository.updateNickname(_nickname!);
+      await _profileRepository.updateNickname(nickname);
     });
-
-    return _errorMessage == null;
   }
 
   Future<bool> saveAvatar() async {
-    await _run(() async {
+    return _run(() async {
       await _profileRepository.ensure();
 
-      if (_avatarPath != null && _avatarPath!.isNotEmpty) {
-        await _profileRepository.uploadAndSetAvatar(File(_avatarPath!));
+      final path = _avatarPath?.trim();
+      if (path != null && path.isNotEmpty) {
+        await _profileRepository.uploadAndSetAvatar(File(path));
       }
     });
-
-    return _errorMessage == null;
   }
 
   Future<bool> saveAiTone() async {
-    await _run(() async {
+    return _run(() async {
       await _preferencesRepository.ensure();
       await _preferencesRepository.update(aiTone: _aiTone);
     });
-
-    return _errorMessage == null;
   }
 
   Future<bool> saveWritingStyle() async {
-    await _run(() async {
+    return _run(() async {
       await _preferencesRepository.ensure();
       await _preferencesRepository.update(writingStyle: _writingStyle);
     });
-
-    return _errorMessage == null;
   }
 
   Future<bool> saveHandleUnclear() async {
-    await _run(() async {
+    return _run(() async {
       await _preferencesRepository.ensure();
       await _preferencesRepository.update(handleUnclear: _handleUnclear);
     });
-
-    return _errorMessage == null;
   }
 
   Future<bool> saveFocusAreas() async {
-    await _run(() async {
+    return _run(() async {
       await _preferencesRepository.ensure();
-      await _preferencesRepository.update(focusAreas: _focusAreas);
+      await _preferencesRepository.update(
+        focusAreas: List<FocusArea>.from(_focusAreas),
+      );
     });
-
-    return _errorMessage == null;
   }
 
   Future<bool> saveInsightDepth() async {
-    await _run(() async {
+    return _run(() async {
       await _preferencesRepository.ensure();
       await _preferencesRepository.update(insightDepth: _insightDepth);
     });
+  }
 
-    return _errorMessage == null;
+  Future<bool> saveAll() async {
+    final nickname = _nickname?.trim() ?? '';
+
+    if (nickname.isEmpty) {
+      _errorMessage = 'Nickname cannot be empty.';
+      notifyListeners();
+      return false;
+    }
+
+    return _run(() async {
+      await _profileRepository.ensure();
+      await _preferencesRepository.ensure();
+
+      await _profileRepository.updateNickname(nickname);
+
+      final path = _avatarPath?.trim();
+      if (path != null && path.isNotEmpty) {
+        await _profileRepository.uploadAndSetAvatar(File(path));
+      }
+
+      await _preferencesRepository.update(
+        aiTone: _aiTone,
+        writingStyle: _writingStyle,
+        handleUnclear: _handleUnclear,
+        focusAreas: List<FocusArea>.from(_focusAreas),
+        insightDepth: _insightDepth,
+      );
+    });
   }
 }

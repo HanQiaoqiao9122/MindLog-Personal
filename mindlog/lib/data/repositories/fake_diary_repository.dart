@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart';
 
+import '../model/diary_ai_generation.dart';
 import '../model/diary_entry.dart';
 import '../model/diary_image.dart';
+import '../model/diary_schema.dart';
 import 'diary_repository.dart';
-import '../model/diary_ai_generation.dart';
-
 
 class FakeDiaryRepository implements IDiaryRepository {
   final ValueNotifier<List<DiaryEntry>> _entriesNotifier = ValueNotifier([]);
@@ -15,13 +15,16 @@ class FakeDiaryRepository implements IDiaryRepository {
   // Fake in-memory images store: diaryId -> images[]
   final Map<String, List<DiaryImage>> _imagesByDiaryId = {};
 
+  // Fake pending images store: yyyy-mm-dd -> images[]
+  final Map<String, List<DiaryImage>> _pendingImagesByDate = {};
+
   FakeDiaryRepository() {
     _entriesNotifier.value = [
       DiaryEntry(
         id: '1',
         entryDate: DateTime.now(),
         origin: 'online',
-        status: 'need_review',
+        status: DiarySchema.statusNeedReview,
         title: 'Amazing day day day day day dayday day day day day day',
         content:
             'Today was an amazing day! I managed to complete the first draft of the Pitch Deck.',
@@ -43,7 +46,7 @@ class FakeDiaryRepository implements IDiaryRepository {
         id: '2',
         entryDate: DateTime.now().subtract(const Duration(days: 1)),
         origin: 'online',
-        status: 'need_review',
+        status: DiarySchema.statusNeedReview,
         title: 'Tired after commute',
         content:
             'Feeling a bit tired after the long commute, but happy with the progress on the coding task.',
@@ -66,7 +69,7 @@ class FakeDiaryRepository implements IDiaryRepository {
         id: '3',
         entryDate: DateTime.now().subtract(const Duration(days: 2)),
         origin: 'online',
-        status: 'need_review',
+        status: DiarySchema.statusNeedReview,
         title: 'Good weather',
         content:
             'The weather is perfect for a walk. I should take more breaks like this.',
@@ -88,7 +91,7 @@ class FakeDiaryRepository implements IDiaryRepository {
         id: '4',
         entryDate: DateTime.now().subtract(const Duration(days: 3)),
         origin: 'online',
-        status: 'need_review',
+        status: DiarySchema.statusNeedReview,
         title: 'A learning day',
         content:
             'Exploring some new Flutter animations. It is quite fun to see things move smoothly!',
@@ -114,13 +117,43 @@ class FakeDiaryRepository implements IDiaryRepository {
   // -------------------------
   DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
+  String _dayKey(DateTime d) {
+    final day = _day(d);
+    final yyyy = day.year.toString().padLeft(4, '0');
+    final mm = day.month.toString().padLeft(2, '0');
+    final dd = day.day.toString().padLeft(2, '0');
+    return '$yyyy-$mm-$dd';
+  }
+
+  String _defaultTitle(DateTime date) {
+    final yyyy = date.year.toString().padLeft(4, '0');
+    final mm = date.month.toString().padLeft(2, '0');
+    final dd = date.day.toString().padLeft(2, '0');
+    return '$yyyy-$mm-$dd';
+  }
+
   int _indexOfDay(List<DiaryEntry> list, DateTime day) {
+    final d = _day(day);
     return list.indexWhere(
       (e) =>
-          e.entryDate.year == day.year &&
-          e.entryDate.month == day.month &&
-          e.entryDate.day == day.day,
+          e.entryDate.year == d.year &&
+          e.entryDate.month == d.month &&
+          e.entryDate.day == d.day,
     );
+  }
+
+  DiaryEntry? _findByDay(DateTime day) {
+    final d = _day(day);
+    try {
+      return _entriesNotifier.value.firstWhere(
+        (e) =>
+            e.entryDate.year == d.year &&
+            e.entryDate.month == d.month &&
+            e.entryDate.day == d.day,
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   void _sortAndSet(List<DiaryEntry> list) {
@@ -129,14 +162,206 @@ class FakeDiaryRepository implements IDiaryRepository {
   }
 
   // -------------------------
-  // IDiaryRepository
+  // Basic repo methods
   // -------------------------
 
   @override
   Future<List<DiaryEntry>> fetchEntries() async {
-    await Future.delayed(const Duration(seconds: 1));
+    await Future.delayed(const Duration(milliseconds: 300));
     return _entriesNotifier.value;
   }
+
+  @override
+  Future<List<DiaryEntry>> listDiaries() async {
+    return fetchEntries();
+  }
+
+  @override
+  Future<DiaryEntry?> readDiary({required DateTime entryDate}) async {
+    await Future.delayed(const Duration(milliseconds: 120));
+    return _findByDay(entryDate);
+  }
+
+  @override
+  Future<DiaryEntry> createDiary(DiaryCreateInput input) async {
+    final entry = await saveOfflineDraft(
+      entryDate: input.entryDate,
+      content: input.content,
+      emoji: input.emoji,
+      tags: input.tags,
+      structuredData: input.structuredData,
+    );
+
+    if (input.images != null) {
+      await deletePendingImagesByDate(entryDate: input.entryDate);
+
+      final limited = input.images!.take(3).toList();
+      for (final image in limited) {
+        final path = image.bestLocalPath;
+        if (path == null || path.isEmpty) continue;
+
+        await addDiaryImageByDate(
+          entryDate: input.entryDate,
+          localFilePath: path,
+          cameraPath: image.cameraPath,
+        );
+      }
+    }
+
+    return entry;
+  }
+
+  @override
+  Future<DiaryEntry> updateDiary({
+    required DateTime entryDate,
+    required DiaryUpdatePatch patch,
+  }) async {
+    final existing = await readDiary(entryDate: entryDate);
+
+    final resolvedContent = patch.content ?? existing?.content;
+    final resolvedEmoji = patch.emoji ?? existing?.emoji;
+    final resolvedTags = patch.tags ?? existing?.tags;
+    final resolvedStructuredData =
+        patch.structuredData ?? existing?.structuredData;
+
+    if (patch.images != null) {
+      await deletePendingImagesByDate(entryDate: entryDate);
+
+      final limited = patch.images!.take(3).toList();
+      for (final image in limited) {
+        final path = image.bestLocalPath;
+        if (path == null || path.isEmpty) continue;
+
+        await addDiaryImageByDate(
+          entryDate: entryDate,
+          localFilePath: path,
+          cameraPath: image.cameraPath,
+        );
+      }
+    }
+
+    if (patch.regenerateAI) {
+      if (resolvedContent == null || resolvedEmoji == null) {
+        throw Exception('updateDiary(regenerateAI=true) requires content+emoji');
+      }
+
+      await saveOfflineDraft(
+        entryDate: entryDate,
+        content: resolvedContent,
+        emoji: resolvedEmoji,
+        tags: resolvedTags,
+        structuredData: resolvedStructuredData,
+      );
+
+      return requestRegenerate(
+        entryDate: entryDate,
+        clearPrevious: patch.clearPreviousOnRegenerate,
+      );
+    }
+
+    if (patch.finalize || patch.saveOriginalOnly) {
+      final finalBody = patch.saveOriginalOnly
+          ? (resolvedContent ?? '')
+          : (patch.finalBody ?? '');
+
+      if (finalBody.trim().isEmpty) {
+        throw Exception('final body is empty');
+      }
+
+      return finalizeEntry(
+        entryDate: entryDate,
+        title: patch.title ?? existing?.title ?? _defaultTitle(entryDate),
+        finalBody: finalBody,
+      );
+    }
+
+    final isReviewEdit = patch.title != null || patch.generatedBody != null;
+    if (isReviewEdit) {
+      final title = patch.title ?? existing?.title;
+      final generatedBody = patch.generatedBody ?? existing?.generatedBody;
+
+      if (title == null || generatedBody == null) {
+        throw Exception('review edit requires title and generatedBody');
+      }
+
+      return updateReviewEntry(
+        entryDate: entryDate,
+        title: title,
+        generatedBody: generatedBody,
+        structuredPatch: patch.structuredPatch,
+      );
+    }
+
+    final emojiOnly =
+        patch.emoji != null &&
+        patch.content == null &&
+        patch.structuredData == null &&
+        patch.tags == null &&
+        patch.title == null &&
+        patch.generatedBody == null &&
+        patch.finalBody == null;
+
+    if (emojiOnly) {
+      return updateEmoji(entryDate: entryDate, emoji: patch.emoji!);
+    }
+
+    final tagsOnly =
+        patch.tags != null &&
+        patch.content == null &&
+        patch.emoji == null &&
+        patch.structuredData == null &&
+        patch.title == null &&
+        patch.generatedBody == null &&
+        patch.finalBody == null;
+
+    if (tagsOnly) {
+      return updateTags(entryDate: entryDate, tags: patch.tags);
+    }
+
+    final isDraftUpdate =
+        patch.content != null ||
+        patch.emoji != null ||
+        patch.structuredData != null;
+
+    if (isDraftUpdate) {
+      if (resolvedContent == null || resolvedEmoji == null) {
+        throw Exception('draft update requires content+emoji');
+      }
+
+      return saveOfflineDraft(
+        entryDate: entryDate,
+        content: resolvedContent,
+        emoji: resolvedEmoji,
+        tags: resolvedTags,
+        structuredData: resolvedStructuredData,
+      );
+    }
+
+    if (existing != null) return existing;
+
+    throw Exception('Unsupported patch combination');
+  }
+
+  @override
+  Future<void> deleteDiary({required DateTime entryDate}) async {
+    await Future.delayed(const Duration(milliseconds: 200));
+
+    final day = _day(entryDate);
+    final list = List<DiaryEntry>.from(_entriesNotifier.value);
+    final idx = _indexOfDay(list, day);
+
+    if (idx >= 0) {
+      final removed = list.removeAt(idx);
+      _imagesByDiaryId.remove(removed.id);
+    }
+
+    _pendingImagesByDate.remove(_dayKey(day));
+    _sortAndSet(list);
+  }
+
+  // -------------------------
+  // Draft / AI flow
+  // -------------------------
 
   @override
   Future<DiaryEntry> saveOfflineDraft({
@@ -149,33 +374,35 @@ class FakeDiaryRepository implements IDiaryRepository {
     await Future.delayed(const Duration(milliseconds: 300));
 
     final day = _day(entryDate);
+    final list = List<DiaryEntry>.from(_entriesNotifier.value);
+    final idx = _indexOfDay(list, day);
+    final prev = idx >= 0 ? list[idx] : null;
 
     final newEntry = DiaryEntry(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      id: prev?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
       entryDate: day,
-      origin: 'offline',
-      status: 'raw_draft',
+      origin: prev?.origin ?? 'offline',
+      status: DiarySchema.statusRawDraft,
       content: content,
       emoji: emoji,
       tags: tags,
-      title: null,
-      generatedBody: null,
-      finalBody: null,
-      usedPreference: null,
+      title: prev?.title,
+      generatedBody: prev?.generatedBody,
+      finalBody: prev?.finalBody,
+      usedPreference: prev?.usedPreference,
       structuredData: structuredData,
-      aiCount: 0,
-      createdAt: DateTime.now(),
-      updatedAt: null,
+      aiCount: prev?.aiCount ?? 0,
+      createdAt: prev?.createdAt ?? DateTime.now(),
+      updatedAt: DateTime.now(),
       userId: null,
     );
 
-    final list = List<DiaryEntry>.from(_entriesNotifier.value);
-    final idx = _indexOfDay(list, day);
     if (idx >= 0) {
       list[idx] = newEntry;
     } else {
       list.insert(0, newEntry);
     }
+
     _sortAndSet(list);
     return newEntry;
   }
@@ -213,10 +440,9 @@ class FakeDiaryRepository implements IDiaryRepository {
       id: prev?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
       entryDate: day,
       origin: 'online',
-      status: 'need_review',
+      status: DiarySchema.statusNeedReview,
       content: content,
       emoji: emoji,
-      // Tag plan B: your real DB keeps existing tags on conflict; in fake we mimic that:
       tags: prev?.tags ?? tags,
       title: title,
       usedPreference: usedPreference,
@@ -234,6 +460,7 @@ class FakeDiaryRepository implements IDiaryRepository {
     } else {
       list.insert(0, newEntry);
     }
+
     _sortAndSet(list);
     return newEntry;
   }
@@ -261,11 +488,10 @@ class FakeDiaryRepository implements IDiaryRepository {
       ...(structuredPatch ?? {}),
     };
 
-    // IMPORTANT: do NOT increment aiCount
     final updated = prev.copyWith(
       title: title,
       generatedBody: generatedBody,
-      status: 'need_review',
+      status: DiarySchema.statusNeedReview,
       origin: 'online',
       structuredData: mergedStructured,
       updatedAt: DateTime.now(),
@@ -295,7 +521,7 @@ class FakeDiaryRepository implements IDiaryRepository {
     final updated = prev.copyWith(
       title: title,
       finalBody: finalBody,
-      status: 'final',
+      status: DiarySchema.statusFinal,
       updatedAt: DateTime.now(),
     );
 
@@ -304,7 +530,6 @@ class FakeDiaryRepository implements IDiaryRepository {
     return updated;
   }
 
-  /// Tag plan B: user-only update tags
   @override
   Future<DiaryEntry> updateTags({
     required DateTime entryDate,
@@ -318,7 +543,61 @@ class FakeDiaryRepository implements IDiaryRepository {
     if (idx < 0) throw Exception('Entry not found for this date');
 
     final prev = list[idx];
-    final updated = prev.copyWith(tags: tags, updatedAt: DateTime.now());
+    final updated = prev.copyWith(
+      tags: tags,
+      updatedAt: DateTime.now(),
+    );
+
+    list[idx] = updated;
+    _sortAndSet(list);
+    return updated;
+  }
+
+  @override
+  Future<DiaryEntry> updateEmoji({
+    required DateTime entryDate,
+    required String emoji,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 180));
+
+    final day = _day(entryDate);
+    final list = List<DiaryEntry>.from(_entriesNotifier.value);
+    final idx = _indexOfDay(list, day);
+    if (idx < 0) throw Exception('Entry not found for this date');
+
+    final prev = list[idx];
+    final updated = prev.copyWith(
+      emoji: emoji,
+      updatedAt: DateTime.now(),
+    );
+
+    list[idx] = updated;
+    _sortAndSet(list);
+    return updated;
+  }
+
+  @override
+  Future<DiaryEntry> requestRegenerate({
+    required DateTime entryDate,
+    bool clearPrevious = false,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 250));
+
+    final day = _day(entryDate);
+    final list = List<DiaryEntry>.from(_entriesNotifier.value);
+    final idx = _indexOfDay(list, day);
+    if (idx < 0) {
+      throw Exception('Entry not found for this date');
+    }
+
+    final prev = list[idx];
+    final updated = prev.copyWith(
+      status: DiarySchema.statusNeedRegenerate,
+      title: clearPrevious ? null : prev.title,
+      generatedBody: clearPrevious ? null : prev.generatedBody,
+      finalBody: clearPrevious ? null : prev.finalBody,
+      updatedAt: DateTime.now(),
+    );
 
     list[idx] = updated;
     _sortAndSet(list);
@@ -326,7 +605,7 @@ class FakeDiaryRepository implements IDiaryRepository {
   }
 
   // -------------------------
-  // Images (if your interface includes these)
+  // Images
   // -------------------------
 
   @override
@@ -345,8 +624,7 @@ class FakeDiaryRepository implements IDiaryRepository {
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       userId: 'fake_user',
       diaryId: diaryId,
-      //storagePath: storagePath,
-      remotePath:storagePath,
+      remotePath: storagePath,
       createdAt: DateTime.now(),
     );
 
@@ -357,92 +635,133 @@ class FakeDiaryRepository implements IDiaryRepository {
   @override
   Future<List<DiaryImage>> fetchDiaryImages({required String diaryId}) async {
     await Future.delayed(const Duration(milliseconds: 150));
-    return List<DiaryImage>.from(_imagesByDiaryId[diaryId] ?? const []);
+
+    final remoteImages = _imagesByDiaryId[diaryId] ?? const [];
+    final result = <DiaryImage>[
+      ...remoteImages,
+    ];
+
+    final entry = _entriesNotifier.value.cast<DiaryEntry?>().firstWhere(
+      (e) => e?.id == diaryId,
+      orElse: () => null,
+    );
+
+    if (entry != null) {
+      final key = _dayKey(entry.entryDate);
+      final pending = _pendingImagesByDate[key] ?? const [];
+      result.addAll(pending);
+    }
+
+    return List<DiaryImage>.from(result);
   }
 
   @override
   Future<void> deleteDiaryImage({required String imageId}) async {
     await Future.delayed(const Duration(milliseconds: 150));
+
     for (final entry in _imagesByDiaryId.entries) {
+      entry.value.removeWhere((img) => img.id == imageId);
+    }
+
+    for (final entry in _pendingImagesByDate.entries) {
       entry.value.removeWhere((img) => img.id == imageId);
     }
   }
 
   @override
+  Future<void> addDiaryImageByDate({
+    required DateTime entryDate,
+    required String localFilePath,
+    String? cameraPath,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 120));
+
+    final key = _dayKey(entryDate);
+    final list = _pendingImagesByDate.putIfAbsent(key, () => []);
+
+    if (list.length >= 3) {
+      throw Exception('Max 3 pending images per diary');
+    }
+
+    list.add(
+      DiaryImage(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        userId: 'fake_user',
+        diaryId: _findByDay(entryDate)?.id ?? 'pending_$key',
+        cameraPath: cameraPath,
+        localPath: localFilePath,
+        remotePath: '',
+        createdAt: DateTime.now(),
+      ),
+    );
+  }
+
+  @override
+  Future<void> deletePendingImagesByDate({required DateTime entryDate}) async {
+    await Future.delayed(const Duration(milliseconds: 100));
+    _pendingImagesByDate.remove(_dayKey(entryDate));
+  }
+
+  @override
   Future<void> syncData() async {
-    await Future.delayed(const Duration(seconds: 1));
+    await Future.delayed(const Duration(milliseconds: 300));
+
+    final entries = List<DiaryEntry>.from(_entriesNotifier.value);
+
+    for (final entry in entries) {
+      final key = _dayKey(entry.entryDate);
+      final pending = _pendingImagesByDate[key];
+      if (pending == null || pending.isEmpty) continue;
+
+      final remoteList = _imagesByDiaryId.putIfAbsent(entry.id, () => []);
+
+      for (final p in pending) {
+        if (remoteList.length >= 3) break;
+
+        remoteList.add(
+          p.copyWith(
+            diaryId: entry.id,
+            remotePath: 'fake_uploaded/${entry.id}/${p.id}.jpg',
+          ),
+        );
+      }
+    }
+
+    _pendingImagesByDate.clear();
     debugPrint('Fake Sync: Success');
   }
 
+  // -------------------------
+  // Others
+  // -------------------------
 
   @override
-Future<DiaryEntry> createDiary(DiaryCreateInput input) {
-  throw UnimplementedError('createDiary not implemented yet');
-}
+  void startRealtime() {}
 
-@override
-Future<DiaryEntry?> readDiary({required DateTime entryDate}) async {
-  return null; // 或 throw UnimplementedError()
-}
+  @override
+  Future<void> stopRealtime() async {}
 
-@override
-Future<List<DiaryEntry>> listDiaries() async {
-  return <DiaryEntry>[]; // 或 throw UnimplementedError()
-}
+  @override
+  Future<List<DiaryAIGeneration>> fetchAIGenerations({
+    required String diaryId,
+  }) async {
+    return <DiaryAIGeneration>[];
+  }
 
-@override
-Future<DiaryEntry> updateDiary({
-  required DateTime entryDate,
-  required DiaryUpdatePatch patch,
-}) {
-  throw UnimplementedError('updateDiary not implemented yet');
-}
-
-@override
-Future<void> deleteDiary({required DateTime entryDate}) async {
-  // do nothing
-}
-
-
-
-@override
-Future<DiaryEntry> updateEmoji({
-  required DateTime entryDate,
-  required String emoji,
-}) {
-  throw UnimplementedError('updateEmoji not implemented yet');
-}
-
-@override
-Future<DiaryEntry> requestRegenerate({
-  required DateTime entryDate,
-  bool clearPrevious = false,
-}) {
-  throw UnimplementedError('requestRegenerate not implemented yet');
-}
-
-
-
-@override
-Future<void> addDiaryImageByDate({
-  required DateTime entryDate,
-  required String localFilePath,
-}) async {}
-
-@override
-Future<void> deletePendingImagesByDate({required DateTime entryDate}) async {}
-
-@override
-void startRealtime() {}
-
-@override
-Future<void> stopRealtime() async {}
-
-@override
-Future<List<DiaryAIGeneration>> fetchAIGenerations({
-  required String diaryId,
-}) async {
-  return <DiaryAIGeneration>[];
-}
-
+  @override
+  Future<List<String>> fetchRecommendedTags() async {
+    await Future.delayed(const Duration(milliseconds: 120));
+    return [
+      'life',
+      'study',
+      'work',
+      'mood',
+      'family',
+      'friends',
+      'health',
+      'coding',
+      'travel',
+      'reflection',
+    ];
+  }
 }

@@ -11,6 +11,7 @@ import 'data/repositories/user_profile_repository.dart';
 import 'data/repositories/user_preferences_repository.dart';
 import 'data/repositories/insights_repository.dart';
 import 'data/repositories/diary_image_remote_data_source.dart';
+import 'data/repositories/diary_image_local_data_source.dart';
 
 
 void main() async {
@@ -30,11 +31,13 @@ void main() async {
         // diary repository
         Provider<IDiaryLocalDataSource>(create: (_) => SqliteDiaryDataSource(),),
         Provider<IDiaryRemoteDataSource>(create: (_) => SupabaseDiaryDataSource(),),
+        Provider<IDiaryImageLocalDataSource>(create: (_) => SqfliteDiaryImageLocalDataSource(),),
         Provider<IDiaryRepository>(
           create: (context) =>
               useFakeData ? FakeDiaryRepository() : DiaryRepository(
                 local: context.read<IDiaryLocalDataSource>(),
                 remote: context.read<IDiaryRemoteDataSource>(),
+                imageLocal: context.read<IDiaryImageLocalDataSource>(),
                 uploader: SupabaseDiaryImageRemoteDataSource(),
               ),
         ),

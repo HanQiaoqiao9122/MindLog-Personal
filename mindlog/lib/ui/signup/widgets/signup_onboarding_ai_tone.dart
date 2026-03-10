@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../../data/model/user_preferences.dart';
+import '../view_models/signup_onboarding_view_model.dart';
 import 'signup_onboarding_ai_writingstyle.dart';
 import 'signup_onboarding_scaffold.dart';
 
@@ -17,16 +20,56 @@ class SignupOnboardingAiTonePage extends StatefulWidget {
 
 class _SignupOnboardingAiTonePageState
     extends State<SignupOnboardingAiTonePage> {
-  String? _selected;
+  late final SignupOnboardingViewModel viewModel;
+  AiTone _selected = AiTone.neutral;
 
   @override
   void initState() {
     super.initState();
-    _selected = widget.data.aiTone;
+
+    viewModel = SignupOnboardingViewModel();
+    viewModel.addListener(_onViewModelChanged);
+
+    _selected = AiToneDb.fromDb(widget.data.aiTone) ?? AiTone.neutral;
+    viewModel.setAiTone(_selected);
   }
 
-  void _goNext() {
-    final nextData = widget.data.copyWith(aiTone: _selected);
+  void _onViewModelChanged() {
+    final msg = viewModel.errorMessage;
+    if (msg != null && msg.isNotEmpty && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg)),
+      );
+      viewModel.clearError();
+    }
+
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _goNext() async {
+    viewModel.setAiTone(_selected);
+
+    final ok = await viewModel.saveAiTone();
+    if (!mounted || !ok) return;
+
+    final nextData = widget.data.copyWith(aiTone: _selected.db);
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SignupOnboardingAiWritingStylePage(data: nextData),
+      ),
+    );
+  }
+
+  Future<void> _skip() async {
+    _selected = AiTone.neutral;
+    viewModel.setAiTone(_selected);
+
+    final ok = await viewModel.saveAiTone();
+    if (!mounted || !ok) return;
+
+    final nextData = widget.data.copyWith(aiTone: _selected.db);
 
     Navigator.push(
       context,
@@ -37,44 +80,68 @@ class _SignupOnboardingAiTonePageState
   }
 
   @override
+  void dispose() {
+    viewModel.removeListener(_onViewModelChanged);
+    viewModel.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return SignupOnboardingScaffold(
       step: 3,
       icon: Icons.chat_bubble_outline,
       title: 'Choose your AI tone',
       subtitle: 'How should your journal entries feel?',
-      onBack: () => Navigator.pop(context),
-      onNext: _goNext,
-      onSkip: _goNext,
+      onBack: viewModel.isLoading ? null : () => Navigator.pop(context),
+      onNext: viewModel.isLoading ? () {} : _goNext,
+      onSkip: viewModel.isLoading ? null : _skip,
+      nextEnabled: !viewModel.isLoading,
       child: Column(
         children: [
           SignupOptionCard(
-            title: 'Gentle & soothing',
-            subtitle: 'Warm and comforting',
-            selected: _selected == 'gentle_soothing',
-            onTap: () => setState(() => _selected = 'gentle_soothing'),
+            title: 'Neutral',
+            subtitle: 'Balanced and natural',
+            selected: _selected == AiTone.neutral,
+            onTap: () {
+              setState(() => _selected = AiTone.neutral);
+              viewModel.setAiTone(_selected);
+            },
           ),
           const SizedBox(height: 14),
           SignupOptionCard(
-            title: 'Calm & restrained',
-            subtitle: 'Balanced and thoughtful',
-            selected: _selected == 'calm_restrained',
-            onTap: () => setState(() => _selected = 'calm_restrained'),
+            title: 'Empathetic',
+            subtitle: 'Warm and understanding',
+            selected: _selected == AiTone.empathetic,
+            onTap: () {
+              setState(() => _selected = AiTone.empathetic);
+              viewModel.setAiTone(_selected);
+            },
           ),
           const SizedBox(height: 14),
           SignupOptionCard(
-            title: 'Light & humorous',
-            subtitle: 'Uplifting and playful',
-            selected: _selected == 'light_humorous',
-            onTap: () => setState(() => _selected = 'light_humorous'),
+            title: 'Analytical',
+            subtitle: 'Thoughtful and structured',
+            selected: _selected == AiTone.analytical,
+            onTap: () {
+              setState(() => _selected = AiTone.analytical);
+              viewModel.setAiTone(_selected);
+            },
           ),
           const SizedBox(height: 14),
           SignupOptionCard(
-            title: 'Neutral & natural',
-            subtitle: 'Clear and objective',
-            selected: _selected == 'neutral_natural',
-            onTap: () => setState(() => _selected = 'neutral_natural'),
+            title: 'Enthusiastic',
+            subtitle: 'Positive and energetic',
+            selected: _selected == AiTone.enthusiastic,
+            onTap: () {
+              setState(() => _selected = AiTone.enthusiastic);
+              viewModel.setAiTone(_selected);
+            },
           ),
+          if (viewModel.isLoading) ...[
+            const SizedBox(height: 20),
+            const CircularProgressIndicator(),
+          ],
         ],
       ),
     );

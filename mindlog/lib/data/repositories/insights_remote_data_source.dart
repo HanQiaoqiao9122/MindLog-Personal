@@ -20,7 +20,6 @@ class InsightsRemoteDataSource {
     best_period_start_date,
     best_period_end_date,
     best_period_summary,
-    monthly_summary,
     created_at
   ''';
 
@@ -38,23 +37,6 @@ class InsightsRemoteDataSource {
         .select(_selectColumns)
         .eq('user_id', uid)
         .eq('period', 'last_7_days')
-        .order('end_date', ascending: false)
-        .order('created_at', ascending: false)
-        .limit(1)
-        .maybeSingle();
-
-    if (res == null) return null;
-    return InsightSnapshot.fromJson(Map<String, dynamic>.from(res));
-  }
-
-  Future<InsightSnapshot?> fetchLatestMonthly() async {
-    final uid = _requireUserId();
-
-    final res = await _client
-        .from('insights')
-        .select(_selectColumns)
-        .eq('user_id', uid)
-        .eq('period', 'monthly')
         .order('end_date', ascending: false)
         .order('created_at', ascending: false)
         .limit(1)

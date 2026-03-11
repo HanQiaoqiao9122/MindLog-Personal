@@ -24,17 +24,24 @@ void main() async {
         Provider<IAuthRepository>(create: (_) => AuthRepository()),
 
         // diary repository
-        Provider<IDiaryLocalDataSource>(create: (_) => SqliteDiaryDataSource(),),
-        Provider<IDiaryRemoteDataSource>(create: (_) => SupabaseDiaryDataSource(),),
-        Provider<IDiaryImageLocalDataSource>(create: (_) => SqfliteDiaryImageLocalDataSource(),),
+        Provider<IDiaryLocalDataSource>(
+          create: (context) => SqliteDiaryDataSource(
+            context.read<IAuthRepository>() as AuthRepository,
+          ),
+        ),
+        Provider<IDiaryRemoteDataSource>(
+          create: (_) => SupabaseDiaryDataSource(),
+        ),
+        Provider<IDiaryImageLocalDataSource>(
+          create: (_) => SqfliteDiaryImageLocalDataSource(),
+        ),
         Provider<IDiaryRepository>(
-          create: (context) =>
-              DiaryRepository(
-                local: context.read<IDiaryLocalDataSource>(),
-                remote: context.read<IDiaryRemoteDataSource>(),
-                imageLocal: context.read<IDiaryImageLocalDataSource>(),
-                uploader: SupabaseDiaryImageRemoteDataSource(),
-              ),
+          create: (context) => DiaryRepository(
+            local: context.read<IDiaryLocalDataSource>(),
+            remote: context.read<IDiaryRemoteDataSource>(),
+            imageLocal: context.read<IDiaryImageLocalDataSource>(),
+            uploader: SupabaseDiaryImageRemoteDataSource(),
+          ),
         ),
 
         // profile repository

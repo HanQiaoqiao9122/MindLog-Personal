@@ -105,7 +105,6 @@ class InsightsViewModel extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
 
-    // 1. 先订阅 repository 的 entriesNotifier
     _entriesListener = () {
       final entries = _diaryRepository.entriesNotifier.value;
 
@@ -124,7 +123,6 @@ class InsightsViewModel extends ChangeNotifier {
     _diaryRepository.entriesNotifier.addListener(_entriesListener!);
 
     try {
-      // 2. 主动拉一次，repository 内部会顺便刷新 entriesNotifier
       final entries = await _diaryRepository.fetchEntries();
 
       debugPrint('=== Insights init fetch ===');
@@ -167,7 +165,7 @@ class InsightsViewModel extends ChangeNotifier {
 
   int _countRecentEntries(List<DiaryEntry> entries) {
     final today = _dateOnly(DateTime.now());
-    final startDay = today.subtract(const Duration(days: 6));
+    final startDay = _shiftDate(today, -6);
 
     return entries.where((entry) {
       final d = _dateOnly(entry.entryDate);
@@ -177,7 +175,7 @@ class InsightsViewModel extends ChangeNotifier {
 
   List<WeeklyEmotionPoint> _buildWeeklyEmotionPoints(List<DiaryEntry> entries) {
     final today = _dateOnly(DateTime.now());
-    final startDay = today.subtract(const Duration(days: 6));
+    final startDay = _shiftDate(today, -6);
 
     final Map<DateTime, DiaryEntry> entryByDay = {
       for (final entry in entries) _dateOnly(entry.entryDate): entry,
@@ -186,7 +184,7 @@ class InsightsViewModel extends ChangeNotifier {
     final List<WeeklyEmotionPoint> result = [];
 
     for (int i = 0; i < 7; i++) {
-      final day = _dateOnly(startDay.add(Duration(days: i)));
+      final day = _shiftDate(startDay, i);
       final entry = entryByDay[day];
 
       debugPrint('date: $day');
@@ -220,6 +218,10 @@ class InsightsViewModel extends ChangeNotifier {
   }
 
   DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  DateTime _shiftDate(DateTime base, int days) {
+    return DateTime(base.year, base.month, base.day + days);
+  }
 
   String _dayLabel(DateTime d) {
     switch (d.weekday) {

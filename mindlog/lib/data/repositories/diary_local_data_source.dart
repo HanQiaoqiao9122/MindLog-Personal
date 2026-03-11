@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
+import 'auth_repository.dart';
 
 import '../model/diary_entry.dart';
 import '../model/diary_schema.dart';
@@ -74,6 +75,10 @@ abstract class IDiaryLocalDataSource {
 }
 
 class SqliteDiaryDataSource implements IDiaryLocalDataSource {
+  final AuthRepository authRepository;
+
+  SqliteDiaryDataSource(this.authRepository);
+
   static Database? _database;
 
   Future<Database> get database async {
@@ -364,8 +369,14 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
   @override
   Future<List<DiaryEntry>> getEntries() async {
     final db = await database;
+    final userId = authRepository.currentUser?.id;
+    if (userId == null) {
+      throw Exception('User is not authenticated');
+    }
     final result = await db.query(
       DiarySchema.table,
+      where: 'user_id = ?',
+      whereArgs: [userId],
       orderBy: 'entry_date DESC, COALESCE(updated_at, created_at) DESC',
     );
     return result.map(_fromDbRow).toList();
@@ -374,10 +385,15 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
   @override
   Future<List<DiaryEntry>> getPendingEntries() async {
     final db = await database;
+    final userId = authRepository.currentUser?.id;
+
+    if (userId == null) {
+      throw Exception('User is not authenticated');
+    }
     final result = await db.query(
       DiarySchema.table,
-      where: 'is_pending = ?',
-      whereArgs: [1],
+      where: 'is_pending = ? AND user_id = ?',
+      whereArgs: [1, userId],
       orderBy: 'entry_date ASC, created_at ASC',
     );
     return result.map(_fromDbRow).toList();

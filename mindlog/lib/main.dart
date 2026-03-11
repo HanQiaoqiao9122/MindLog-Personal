@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import 'routing/app_router.dart';
 import 'data/services/supabase_service.dart';
+
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/diary_repository.dart';
 import 'data/repositories/diary_local_data_source.dart';
 import 'data/repositories/diary_remote_data_source.dart';
+import 'data/repositories/diary_image_local_data_source.dart';
+import 'data/repositories/diary_image_remote_data_source.dart';
 import 'data/repositories/user_profile_repository.dart';
 import 'data/repositories/user_preferences_repository.dart';
 import 'data/repositories/insights_repository.dart';
-import 'data/repositories/diary_image_remote_data_source.dart';
-import 'data/repositories/diary_image_local_data_source.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,24 +22,35 @@ void main() async {
   runApp(
     MultiProvider(
       providers: [
-        //user repository
-        Provider<IAuthRepository>(create: (_) => AuthRepository()),
-
-        // diary repository
-        Provider<IDiaryLocalDataSource>(create: (_) => SqliteDiaryDataSource(),),
-        Provider<IDiaryRemoteDataSource>(create: (_) => SupabaseDiaryDataSource(),),
-        Provider<IDiaryImageLocalDataSource>(create: (_) => SqfliteDiaryImageLocalDataSource(),),
-        Provider<IDiaryRepository>(
-          create: (context) =>
-              DiaryRepository(
-                local: context.read<IDiaryLocalDataSource>(),
-                remote: context.read<IDiaryRemoteDataSource>(),
-                imageLocal: context.read<IDiaryImageLocalDataSource>(),
-                uploader: SupabaseDiaryImageRemoteDataSource(),
-              ),
+        // auth repository
+        Provider<IAuthRepository>(
+          create: (_) => AuthRepository(),
         ),
 
-        // profile repository
+        // diary data sources
+        Provider<IDiaryLocalDataSource>(
+          create: (context) => SqliteDiaryDataSource(
+            context.read<IAuthRepository>(),
+          ),
+        ),
+        Provider<IDiaryRemoteDataSource>(
+          create: (_) => SupabaseDiaryDataSource(),
+        ),
+        Provider<IDiaryImageLocalDataSource>(
+          create: (_) => SqfliteDiaryImageLocalDataSource(),
+        ),
+
+        // diary repository
+        Provider<IDiaryRepository>(
+          create: (context) => DiaryRepository(
+            local: context.read<IDiaryLocalDataSource>(),
+            remote: context.read<IDiaryRemoteDataSource>(),
+            imageLocal: context.read<IDiaryImageLocalDataSource>(),
+            uploader: SupabaseDiaryImageRemoteDataSource(),
+          ),
+        ),
+
+        // profile repositories
         Provider<IUserProfileRepository>(
           create: (_) => UserProfileRepository(),
         ),
@@ -45,8 +58,10 @@ void main() async {
           create: (_) => UserPreferencesRepository(),
         ),
 
-        //insight repository
-        Provider<InsightsRepository>(create: (_) => InsightsRepository()),
+        // insights repository
+        Provider<InsightsRepository>(
+          create: (_) => InsightsRepository(),
+        ),
       ],
       child: const MindLogApp(),
     ),

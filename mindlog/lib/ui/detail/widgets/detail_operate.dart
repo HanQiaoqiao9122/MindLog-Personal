@@ -15,13 +15,20 @@ class DetailOperate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final vm = context.watch<DetailViewModel>();
+
     return Column(
       children: [
         _ActionRow(
           icon: Icons.autorenew_rounded,
           title: 'Regenerate with AI',
-          subtitleBuilder: (vm) =>
-              '${vm.remainingRegenerations} regenerations remaining',
+          subtitleBuilder: (vm) {
+            if (vm.isRegenerating) {
+              return 'Regenerating...';
+            }
+            return '${vm.remainingRegenerations} regenerations remaining';
+          },
+          enabled: !vm.isRegenerating && vm.remainingRegenerations > 0,
           onTap: onRegenerate,
         ),
         const SizedBox(height: 10),
@@ -29,6 +36,7 @@ class DetailOperate extends StatelessWidget {
           icon: Icons.receipt_long_rounded,
           title: 'View original input',
           subtitle: 'See what you originally wrote',
+          enabled: !vm.isRegenerating,
           onTap: onViewOriginal,
         ),
       ],
@@ -42,6 +50,7 @@ class _ActionRow extends StatelessWidget {
   final String? subtitle;
   final String Function(DetailViewModel vm)? subtitleBuilder;
   final VoidCallback onTap;
+  final bool enabled;
 
   const _ActionRow({
     required this.icon,
@@ -49,6 +58,7 @@ class _ActionRow extends StatelessWidget {
     this.subtitle,
     this.subtitleBuilder,
     required this.onTap,
+    this.enabled = true,
   });
 
   @override
@@ -57,50 +67,67 @@ class _ActionRow extends StatelessWidget {
     final sub = subtitleBuilder != null ? subtitleBuilder!(vm) : subtitle;
 
     return InkWell(
-      onTap: onTap,
+      onTap: enabled ? onTap : null,
       borderRadius: BorderRadius.circular(18),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(16),
+      child: Opacity(
+        opacity: enabled ? 1 : 0.45,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(icon, color: const Color(0xFF334155)),
               ),
-              child: Icon(icon, color: const Color(0xFF334155)),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title,
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
                       style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 4),
-                  Text(
-                    sub ?? '',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: Color(0xFF64748B),
-                      fontWeight: FontWeight.w600,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    Text(
+                      sub ?? '',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF64748B),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8)),
-          ],
+              if (vm.isRegenerating && title == 'Regenerate with AI')
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: Color(0xFF94A3B8),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// ✅ 单独暴露给 DetailPage 使用（底部悬浮 +）
+/// 底部悬浮 +
 class DetailPlusFab extends StatelessWidget {
   final VoidCallback onTap;
   const DetailPlusFab({super.key, required this.onTap});

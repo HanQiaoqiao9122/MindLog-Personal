@@ -8,7 +8,8 @@ class TimelineEntry extends StatelessWidget {
   final DateTime date;
   final VoidCallback? onTap;
 
-  // ✅ new: images for this entry (signed urls)
+  final bool isDraft;
+
   final List<String> imageUrls;
   final bool isLoadingImages;
 
@@ -19,6 +20,7 @@ class TimelineEntry extends StatelessWidget {
     required this.emoji,
     required this.date,
     this.onTap,
+    this.isDraft = false,
     this.imageUrls = const [],
     this.isLoadingImages = false,
   });
@@ -63,100 +65,156 @@ class TimelineEntry extends StatelessWidget {
 
           // ===== Right card =====
           Expanded(
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(20),
-              child: Container(
-                margin: const EdgeInsets.all(16),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFE5E7EB)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.04),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            child: Container(
+              margin: const EdgeInsets.all(16),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: Stack(
+                  clipBehavior: Clip.hardEdge,
                   children: [
-                    /// header
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _dateBadge(day, month),
-                        const SizedBox(width: 12),
-
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                time,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.grey,
-                                ),
+                    Material(
+                      color: Colors.white,
+                      child: InkWell(
+                        onTap: onTap,
+                        borderRadius: BorderRadius.circular(20),
+                        child: Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: const Color(0xFFE5E7EB)),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.04),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
                               ),
                             ],
                           ),
-                        ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // ===== header =====
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _dateBadge(day, month),
+                                  const SizedBox(width: 12),
 
-                        Container(
-                          margin: const EdgeInsets.all(1),
-                          width: 36,
-                          height: 36,
-                          alignment: Alignment.center,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFFAFCFE),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Text(
-                            mood,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 20),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          title.trim().isEmpty
+                                              ? 'Untitled'
+                                              : title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          time,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.grey,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+
+                                  Container(
+                                    margin: const EdgeInsets.all(1),
+                                    width: 36,
+                                    height: 36,
+                                    alignment: Alignment.center,
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFFFAFCFE),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Text(
+                                      mood,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(fontSize: 20),
+                                    ),
+                                  ),
+                                ],
+                              ),
+
+                              const SizedBox(height: 12),
+
+                              Text(
+                                content,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 14),
+                              ),
+
+                              if (isLoadingImages || imageUrls.isNotEmpty)
+                                const SizedBox(height: 12),
+
+                              // ===== Images row =====
+                              if (isLoadingImages) ...[
+                                Row(
+                                  children: List.generate(
+                                    3,
+                                    (_) => _thumbSkeleton(),
+                                  ),
+                                ),
+                              ] else if (imageUrls.isNotEmpty) ...[
+                                Row(
+                                  children: imageUrls
+                                      .take(3)
+                                      .map((u) => _thumbNetwork(u))
+                                      .toList(),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
-                      ],
+                      ),
                     ),
 
-                    const SizedBox(height: 12),
-
-                    Text(
-                      content,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 14),
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    // ✅ Images row (up to 3) - like detail flow, but smaller
-                    if (isLoadingImages) ...[
-                      Row(
-                        children: List.generate(3, (_) => _thumbSkeleton()),
+                    // ===== Draft ribbon =====
+                    if (isDraft)
+                      Positioned(
+                        bottom: 0,
+                        right: 0,
+                        child: Transform.rotate(
+                          angle: 0,
+                          child: Container(
+                            width: 50,
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.grey,
+                              borderRadius: BorderRadius.circular(6),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.08),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: const Text(
+                              'DRAFT',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 8,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.2,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                    ] else if (imageUrls.isNotEmpty) ...[
-                      Row(
-                        children: imageUrls.take(3).map((u) {
-                          return _thumbNetwork(u);
-                        }).toList(),
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -201,7 +259,10 @@ class TimelineEntry extends StatelessWidget {
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) {
           return const Center(
-            child: Icon(Icons.image_not_supported_rounded, color: Color(0xFF94A3B8)),
+            child: Icon(
+              Icons.image_not_supported_rounded,
+              color: Color(0xFF94A3B8),
+            ),
           );
         },
         loadingBuilder: (context, child, progress) {
@@ -249,8 +310,18 @@ class TimelineEntry extends StatelessWidget {
 
   String _monthString(int month) {
     const months = [
-      'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
-      'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'
+      'JAN',
+      'FEB',
+      'MAR',
+      'APR',
+      'MAY',
+      'JUN',
+      'JUL',
+      'AUG',
+      'SEP',
+      'OCT',
+      'NOV',
+      'DEC',
     ];
     return months[month - 1];
   }

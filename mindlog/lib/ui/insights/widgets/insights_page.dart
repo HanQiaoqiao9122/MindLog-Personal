@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../data/repositories/diary_repository.dart';
 import '../view_models/insights_view_model.dart';
 import 'insights_header.dart';
 import 'insights_monthly.dart';
+import 'insights_weekly_emotion.dart';
 import 'insights_weekly_highlight.dart';
 import 'insights_weekly_insights.dart';
 import 'insights_weekly_suggestions.dart';
-import 'insights_weekly_emotion.dart';
 
 class InsightsPage extends StatelessWidget {
   const InsightsPage({super.key});
@@ -15,7 +16,15 @@ class InsightsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => InsightsViewModel(),
+      create: (context) {
+      final vm = InsightsViewModel(
+        diaryRepository: context.read<IDiaryRepository>(),
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+      vm.init();
+    });
+  return vm;
+},
       child: const _InsightsPageBody(),
     );
   }
@@ -36,13 +45,19 @@ class _InsightsPageBody extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const InsightsHeader(),
+              InsightsHeader(viewModel: vm),
               const SizedBox(height: 28),
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 220),
                 child: vm.isWeekly
-                    ? const _WeeklyContent(key: ValueKey('weekly'))
-                    : const _MonthlyContent(key: ValueKey('monthly')),
+                    ? _WeeklyContent(
+                        key: const ValueKey('weekly'),
+                        viewModel: vm,
+                      )
+                    : _MonthlyContent(
+                        key: const ValueKey('monthly'),
+                        viewModel: vm,
+                      ),
               ),
             ],
           ),
@@ -53,30 +68,40 @@ class _InsightsPageBody extends StatelessWidget {
 }
 
 class _WeeklyContent extends StatelessWidget {
-  const _WeeklyContent({super.key});
+  final InsightsViewModel viewModel;
+
+  const _WeeklyContent({
+    super.key,
+    required this.viewModel,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return const Column(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        InsightsWeeklyEmotion(),
-        SizedBox(height: 26),
-        InsightsWeeklyHighlight(),
-        SizedBox(height: 26),
-        InsightsWeeklyInsights(),
-        SizedBox(height: 8),
-        InsightsWeeklySuggestions(),
+        InsightsWeeklyEmotion(viewModel: viewModel),
+        const SizedBox(height: 26),
+        InsightsWeeklyHighlight(viewModel: viewModel),
+        const SizedBox(height: 26),
+        InsightsWeeklyInsights(viewModel: viewModel),
+        const SizedBox(height: 8),
+        InsightsWeeklySuggestions(viewModel: viewModel),
       ],
     );
   }
 }
 
 class _MonthlyContent extends StatelessWidget {
-  const _MonthlyContent({super.key});
+  final InsightsViewModel viewModel;
+
+  const _MonthlyContent({
+    super.key,
+    required this.viewModel,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return const InsightsMonthly();
+    return InsightsMonthly(viewModel: viewModel);
   }
 }

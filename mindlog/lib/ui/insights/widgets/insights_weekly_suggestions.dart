@@ -4,7 +4,12 @@ import 'package:provider/provider.dart';
 import '../view_models/insights_view_model.dart';
 
 class InsightsWeeklySuggestions extends StatelessWidget {
-  const InsightsWeeklySuggestions({super.key});
+  final InsightsViewModel viewModel;
+
+  const InsightsWeeklySuggestions({
+    super.key,
+    required this.viewModel,
+  });
 
   @override
   Widget build(BuildContext context) {

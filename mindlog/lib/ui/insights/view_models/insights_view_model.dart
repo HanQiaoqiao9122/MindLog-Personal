@@ -1,19 +1,25 @@
 import 'package:flutter/material.dart';
 
+import '../../../data/model/diary_entry.dart';
+import '../../../data/repositories/diary_repository.dart';
+import '../../core/models/mood.dart';
+
 enum InsightsTab { weekly, monthly }
 
 class WeeklyEmotionPoint {
   final String dayLabel;
   final String dateLabel;
-  final String emoji;
-  final double level; // 0 ~ 1, 越大越靠上
+  final String? emoji;
+  final double? level;
 
   const WeeklyEmotionPoint({
     required this.dayLabel,
     required this.dateLabel,
-    required this.emoji,
-    required this.level,
+    this.emoji,
+    this.level,
   });
+
+  bool get hasData => emoji != null && level != null;
 }
 
 class WeeklyHighlightChip {
@@ -63,11 +69,95 @@ class MonthlyInsightItem {
 }
 
 class InsightsViewModel extends ChangeNotifier {
+  final IDiaryRepository _diaryRepository;
+
+  InsightsViewModel({
+    required IDiaryRepository diaryRepository,
+  }) : _diaryRepository = diaryRepository;
+
   InsightsTab _selectedTab = InsightsTab.weekly;
+
+  bool _isLoading = false;
+  bool _isInitialized = false;
+
+  int _totalEntries = 0;
+  int _recentEntries = 0;
+  List<WeeklyEmotionPoint> _weeklyEmotionPoints = const [];
+
+  VoidCallback? _entriesListener;
 
   InsightsTab get selectedTab => _selectedTab;
   bool get isWeekly => _selectedTab == InsightsTab.weekly;
   bool get isMonthly => _selectedTab == InsightsTab.monthly;
+
+  bool get isLoading => _isLoading;
+  int get totalEntries => _totalEntries;
+  int get recentEntries => _recentEntries;
+  List<WeeklyEmotionPoint> get weeklyEmotionPoints => _weeklyEmotionPoints;
+
+  String get title => 'Insights';
+  String get subtitle => 'Your reflection journey analyzed';
+
+  Future<void> init() async {
+    if (_isInitialized) return;
+    _isInitialized = true;
+
+    _isLoading = true;
+    notifyListeners();
+
+    // 1. 先订阅 repository 的 entriesNotifier
+    _entriesListener = () {
+      final entries = _diaryRepository.entriesNotifier.value;
+
+      debugPrint('=== Insights notifier update ===');
+      debugPrint('entries length: ${entries.length}');
+      for (final e in entries) {
+        debugPrint(
+          'entry -> date=${e.entryDate}, emoji=${e.emoji}, content=${e.content}',
+        );
+      }
+
+      _applyEntries(entries);
+      notifyListeners();
+    };
+
+    _diaryRepository.entriesNotifier.addListener(_entriesListener!);
+
+    try {
+      // 2. 主动拉一次，repository 内部会顺便刷新 entriesNotifier
+      final entries = await _diaryRepository.fetchEntries();
+
+      debugPrint('=== Insights init fetch ===');
+      debugPrint('entries length: ${entries.length}');
+      for (final e in entries) {
+        debugPrint(
+          'entry -> date=${e.entryDate}, emoji=${e.emoji}, content=${e.content}',
+        );
+      }
+
+      _applyEntries(entries);
+    } catch (e, st) {
+      debugPrint('Insights init error: $e');
+      debugPrintStack(stackTrace: st);
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  void _applyEntries(List<DiaryEntry> entries) {
+    _totalEntries = entries.length;
+    _recentEntries = _countRecentEntries(entries);
+    _weeklyEmotionPoints = _buildWeeklyEmotionPoints(entries);
+
+    debugPrint('recentEntries = $_recentEntries');
+    debugPrint('weekly points length = ${_weeklyEmotionPoints.length}');
+    for (final p in _weeklyEmotionPoints) {
+      debugPrint(
+        'point -> ${p.dayLabel} ${p.dateLabel}, emoji=${p.emoji}, level=${p.level}',
+      );
+    }
+  }
 
   void switchTab(InsightsTab tab) {
     if (_selectedTab == tab) return;
@@ -75,34 +165,124 @@ class InsightsViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  // =========================
-  // Header
-  // =========================
-  String get title => 'Insights';
-  String get subtitle => 'Your reflection journey analyzed';
+  int _countRecentEntries(List<DiaryEntry> entries) {
+    final today = _dateOnly(DateTime.now());
+    final startDay = today.subtract(const Duration(days: 6));
 
-  int get totalEntries => 8;
-  int get recentEntries => 3;
+    return entries.where((entry) {
+      final d = _dateOnly(entry.entryDate);
+      return !d.isBefore(startDay) && !d.isAfter(today);
+    }).length;
+  }
 
-  // =========================
-  // Weekly
-  // =========================
+  List<WeeklyEmotionPoint> _buildWeeklyEmotionPoints(List<DiaryEntry> entries) {
+    final today = _dateOnly(DateTime.now());
+    final startDay = today.subtract(const Duration(days: 6));
+
+    final Map<DateTime, DiaryEntry> entryByDay = {
+      for (final entry in entries) _dateOnly(entry.entryDate): entry,
+    };
+
+    final List<WeeklyEmotionPoint> result = [];
+
+    for (int i = 0; i < 7; i++) {
+      final day = _dateOnly(startDay.add(Duration(days: i)));
+      final entry = entryByDay[day];
+
+      debugPrint('date: $day');
+      debugPrint('emoji raw: ${entry?.emoji}');
+
+      final emojiKey = entry?.emoji.trim();
+
+      if (entry == null || emojiKey == null || emojiKey.isEmpty) {
+        result.add(
+          WeeklyEmotionPoint(
+            dayLabel: _dayLabel(day),
+            dateLabel: '${day.day}',
+          ),
+        );
+        continue;
+      }
+
+      final mood = MoodX.fromKey(emojiKey);
+
+      result.add(
+        WeeklyEmotionPoint(
+          dayLabel: _dayLabel(day),
+          dateLabel: '${day.day}',
+          emoji: mood.emoji,
+          level: mood.weight,
+        ),
+      );
+    }
+
+    return result;
+  }
+
+  DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  String _dayLabel(DateTime d) {
+    switch (d.weekday) {
+      case DateTime.monday:
+        return 'M';
+      case DateTime.tuesday:
+        return 'T';
+      case DateTime.wednesday:
+        return 'W';
+      case DateTime.thursday:
+        return 'T';
+      case DateTime.friday:
+        return 'F';
+      case DateTime.saturday:
+        return 'S';
+      case DateTime.sunday:
+        return 'S';
+      default:
+        return '';
+    }
+  }
+
   String get weeklyTrendTitle => '1-WEEK EMOTION TREND';
-  String get weeklyTrendSummary => 'Generally positive';
+
+  String get weeklyTrendSummary {
+    final valid = _weeklyEmotionPoints.where((e) => e.hasData).toList();
+    if (valid.isEmpty) return 'No data';
+
+    final avg =
+        valid.map((e) => e.level!).reduce((a, b) => a + b) / valid.length;
+
+    if (avg >= 0.85) return 'Very positive';
+    if (avg >= 0.65) return 'Generally positive';
+    if (avg >= 0.45) return 'Balanced';
+    if (avg >= 0.25) return 'A bit low';
+    return 'Needs care';
+  }
 
   String get overallMoodTitle => 'Overall Mood';
-  String get overallMoodDescription =>
-      'Generally positive — Your emotional state shows healthy variation with a generally stable baseline.';
 
-  List<WeeklyEmotionPoint> get weeklyEmotionPoints => const [
-    WeeklyEmotionPoint(dayLabel: 'T', dateLabel: '3', emoji: '😊', level: 0.78),
-    WeeklyEmotionPoint(dayLabel: 'W', dateLabel: '4', emoji: '🤩', level: 0.78),
-    WeeklyEmotionPoint(dayLabel: 'T', dateLabel: '5', emoji: '😌', level: 0.58),
-    WeeklyEmotionPoint(dayLabel: 'F', dateLabel: '6', emoji: '😐', level: 0.58),
-    WeeklyEmotionPoint(dayLabel: 'S', dateLabel: '7', emoji: '😐', level: 0.58),
-    WeeklyEmotionPoint(dayLabel: 'S', dateLabel: '8', emoji: '😐', level: 0.58),
-    WeeklyEmotionPoint(dayLabel: 'M', dateLabel: '9', emoji: '😐', level: 0.58),
-  ];
+  String get overallMoodDescription {
+    final valid = _weeklyEmotionPoints.where((e) => e.hasData).toList();
+    if (valid.isEmpty) {
+      return 'No mood data found in the last 7 days yet. Start writing daily reflections to see your emotional trend.';
+    }
+
+    final avg =
+        valid.map((e) => e.level!).reduce((a, b) => a + b) / valid.length;
+
+    if (avg >= 0.85) {
+      return 'Very positive — Your recent entries reflect strong positive emotions and a steady emotional rhythm.';
+    }
+    if (avg >= 0.65) {
+      return 'Generally positive — Your emotional state looks stable overall, with more uplifting moments than difficult ones.';
+    }
+    if (avg >= 0.45) {
+      return 'Balanced — Your recent emotions show a natural mix of ups and downs, with a fairly steady baseline.';
+    }
+    if (avg >= 0.25) {
+      return 'A bit low — Your recent mood trend suggests some emotional strain. Gentle routines and rest may help.';
+    }
+    return 'Needs care — Your recent entries show lower emotional energy. Consider slowing down and giving yourself extra support.';
+  }
 
   String get weeklyHighlightTitle => '7-DAY HIGHLIGHT';
   String get weeklyHighlightLabel => 'BEST PERIOD';
@@ -160,9 +340,6 @@ class InsightsViewModel extends ChangeNotifier {
     ),
   ];
 
-  // =========================
-  // Monthly
-  // =========================
   String get monthlyTitle => 'MONTHLY TIMELINE';
   String get monthlyDescription =>
       'Explore your monthly reflection reports. Each month shows your emotional journey and key insights.';
@@ -188,4 +365,12 @@ class InsightsViewModel extends ChangeNotifier {
       sentimentPercent: 60,
     ),
   ];
+
+  @override
+  void dispose() {
+    if (_entriesListener != null) {
+      _diaryRepository.entriesNotifier.removeListener(_entriesListener!);
+    }
+    super.dispose();
+  }
 }

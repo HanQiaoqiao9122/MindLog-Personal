@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../view_models/insights_view_model.dart';
 
 class InsightsHeader extends StatelessWidget {
-  const InsightsHeader({super.key});
+  final InsightsViewModel viewModel;
+
+  const InsightsHeader({
+    super.key,
+    required this.viewModel,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<InsightsViewModel>();
+    final vm = viewModel;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

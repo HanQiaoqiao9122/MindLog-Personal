@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../view_models/insights_view_model.dart';
 
 class InsightsWeeklyEmotion extends StatelessWidget {
-  const InsightsWeeklyEmotion({super.key});
+  final InsightsViewModel viewModel;
+
+  const InsightsWeeklyEmotion({
+    super.key,
+    required this.viewModel,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<InsightsViewModel>();
+    final vm = viewModel;
     final points = vm.weeklyEmotionPoints;
 
     return Column(
@@ -56,40 +60,84 @@ class InsightsWeeklyEmotion extends StatelessWidget {
             children: [
               SizedBox(
                 height: 210,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: CustomPaint(
-                        painter: _WeeklyChartPainter(),
-                      ),
-                    ),
-                    ...List.generate(points.length, (index) {
-                      final point = points[index];
-                      final left = 8 + index * 56.0;
-                      final top = (1 - point.level) * 120 + 12;
+                width: double.infinity,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    const chartTop = 12.0;
+                    const chartBottomReserved = 52.0;
+                    const leftPadding = 14.0;
+                    const rightPadding = 14.0;
+                    const emojiBoxSize = 25.0;
 
-                      return Positioned(
-                        left: left,
-                        top: top,
-                        child: Text(
-                          point.emoji,
-                          style: const TextStyle(fontSize: 38),
+                    final width = constraints.maxWidth;
+                    final chartHeight = 210 - chartBottomReserved - chartTop;
+                    final usableWidth = width - leftPadding - rightPadding;
+
+                    double xForIndex(int index) {
+                      if (points.length <= 1) return leftPadding;
+                      return (usableWidth / (points.length - 1)) * index;
+                    }
+
+                    double yForLevel(double level) {
+                      return chartTop + (1 - level) * (chartHeight - 8) + 18;
+                    }
+
+                    return Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned.fill(
+                          child: CustomPaint(
+                            painter: _WeeklyChartPainter(points: points),
+                          ),
                         ),
-                      );
-                    }),
-                    Positioned(
-                      left: 4,
-                      right: 4,
-                      bottom: 0,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: points
-                            .map(
-                              (e) => Column(
+
+                        // emoji 点位
+                        ...List.generate(points.length, (index) {
+                          //print("====================index ${points.length}======================");
+                          final point = points[index];
+                          if (!point.hasData) {
+                            return const SizedBox.shrink();
+                          }
+
+                          final x = xForIndex(index);
+                          final y = yForLevel(point.level!);
+
+                          return Positioned(
+                            left: x - (emojiBoxSize / 2)+14,
+                            top: y - (emojiBoxSize / 2),
+                            child: SizedBox(
+                              width: emojiBoxSize,
+                              height: emojiBoxSize,
+                              child: Center(
+                                child: Text(
+                                  point.emoji!,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 25,
+                                    height: 1,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+
+                        // 底部星期 + 日期
+                        ...List.generate(points.length, (index) {
+                          final point = points[index];
+                          final x = xForIndex(index);
+                          //print("================x is {$x}=====================");
+                          return Positioned(
+                            left: x,
+                            bottom: 0,
+                            child: SizedBox(
+                              width: 36,
+                              child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    e.dayLabel,
+                                    point.dayLabel,
+                                    textAlign: TextAlign.center,
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
@@ -98,7 +146,8 @@ class InsightsWeeklyEmotion extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    e.dateLabel,
+                                    point.dateLabel,
+                                    textAlign: TextAlign.center,
                                     style: const TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w800,
@@ -107,11 +156,12 @@ class InsightsWeeklyEmotion extends StatelessWidget {
                                   ),
                                 ],
                               ),
-                            )
-                            .toList(),
-                      ),
-                    ),
-                  ],
+                            ),
+                          );
+                        }),
+                      ],
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 18),
@@ -166,6 +216,12 @@ class InsightsWeeklyEmotion extends StatelessWidget {
 }
 
 class _WeeklyChartPainter extends CustomPainter {
+  final List<WeeklyEmotionPoint> points;
+
+  const _WeeklyChartPainter({
+    required this.points,
+  });
+
   @override
   void paint(Canvas canvas, Size size) {
     final gridPaint = Paint()
@@ -175,39 +231,87 @@ class _WeeklyChartPainter extends CustomPainter {
     final linePaint = Paint()
       ..color = const Color(0xFFA8C7FF)
       ..strokeWidth = 3
-      ..style = PaintingStyle.stroke;
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final baselinePaint = Paint()
+      ..color = const Color(0xFFA8C7FF)
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
 
     const leftPadding = 14.0;
+    const rightPadding = 14.0;
     const topPadding = 12.0;
-    final chartHeight = size.height - 52;
-    final chartWidth = size.width - leftPadding * 2;
+    const bottomReserved = 52.0;
 
+    final chartHeight = size.height - bottomReserved - topPadding;
+    final chartWidth = size.width-leftPadding-rightPadding;
+    print("==========================chartWidth:{$chartWidth}==============================");
+    // 4 条横向网格线
     for (int i = 0; i < 4; i++) {
       final y = topPadding + chartHeight * (i / 3);
       canvas.drawLine(
         Offset(leftPadding, y),
-        Offset(leftPadding + chartWidth, y),
+        Offset(chartWidth+leftPadding, y),
         gridPaint,
       );
     }
 
-    final path = Path();
-    final points = [
-      Offset(leftPadding + chartWidth * 0.00, topPadding + chartHeight * 0.28),
-      Offset(leftPadding + chartWidth * 0.08, topPadding + chartHeight * 0.05),
-      Offset(leftPadding + chartWidth * 0.18, topPadding + chartHeight * 0.05),
-      Offset(leftPadding + chartWidth * 0.26, topPadding + chartHeight * 0.28),
-      Offset(leftPadding + chartWidth * 0.44, topPadding + chartHeight * 0.28),
-    ];
-
-    path.moveTo(points.first.dx, points.first.dy);
-    for (final p in points.skip(1)) {
-      path.lineTo(p.dx, p.dy);
+    final validIndexes = <int>[];
+    for (int i = 0; i < points.length; i++) {
+      if (points[i].hasData) {
+        validIndexes.add(i);
+      }
     }
 
-    canvas.drawPath(path, linePaint);
+    double xForIndex(int index) {
+      if (points.length <= 1) return leftPadding;
+      return leftPadding + (chartWidth-rightPadding / (points.length - 1)) * index;
+    }
+
+    double yForLevel(double level) {
+      return topPadding + (1 - level) * (chartHeight - 8) + 18;
+    }
+
+    // 如果一个 emoji 都没有：在最底下画一条横线
+    if (validIndexes.isEmpty) {
+      final baselineY = topPadding + chartHeight;
+      canvas.drawLine(
+        Offset(leftPadding, baselineY),
+        Offset(leftPadding + chartWidth, baselineY),
+        baselinePaint,
+      );
+      return;
+    }
+
+    // // 如果只有一个点：不连折线，让 emoji 自己显示即可
+    // if (validIndexes.length == 1) {
+    //   return;
+    // }
+
+    // // 有多个点：跳过空值，直接连接存在的 emoji
+    // final path = Path();
+
+    // final firstIndex = validIndexes.first;
+    // path.moveTo(
+    //   xForIndex(firstIndex),
+    //   yForLevel(points[firstIndex].level!),
+    // );
+
+    // for (final index in validIndexes.skip(1)) {
+    //   path.lineTo(
+    //     xForIndex(index),
+    //     yForLevel(points[index].level!),
+    //   );
+    // }
+
+    // canvas.drawPath(path, linePaint);
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _WeeklyChartPainter oldDelegate) {
+    return oldDelegate.points != points;
+  }
 }

@@ -36,11 +36,11 @@ class CaptureViewModel extends ChangeNotifier {
 
   final ImagePicker _picker = ImagePicker();
 
-  final List<String> recommendedTags = const [
-    '#DailyMoments',
-    '#LifeNotes',
-    '#ExamPrepDiary',
-  ];
+  // ===== Recommended tags from API =====
+  final List<String> _recommendedTags = [];
+  bool _isRecommendedTagsLoading = false;
+  String? _recommendedTagsError;
+  bool _recommendedTagsLoadedOnce = false;
 
   CaptureStep get step => _step;
   String? get mood => _mood;
@@ -51,9 +51,14 @@ class CaptureViewModel extends ChangeNotifier {
   DiaryEntry? get aiEntry => _aiEntry;
   int? get aiCount => _aiCount;
 
+  List<String> get recommendedTags => List.unmodifiable(_recommendedTags);
+  bool get isRecommendedTagsLoading => _isRecommendedTagsLoading;
+  String? get recommendedTagsError => _recommendedTagsError;
+  bool get hasRecommendedTagsLoadedOnce => _recommendedTagsLoadedOnce;
+
   DateTime get selectedDate => _dateOnly(_dateTime ?? DateTime.now());
 
-  bool isTagSelected(String tag) => _tags.contains(tag);
+  bool isTagSelected(String tag) => _tags.contains(_normalizeTag(tag));
 
   void goTo(CaptureStep s) {
     _step = s;
@@ -104,11 +109,18 @@ class CaptureViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+  static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
   void setDate(DateTime date) {
     _dateTime = _dateOnly(date);
     notifyListeners();
+  }
+
+  String _normalizeTag(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+    final withHash = trimmed.startsWith('#') ? trimmed : '#$trimmed';
+    return withHash.toUpperCase();
   }
 
   DiaryEntry? _findEntryForDate(DateTime date, List<DiaryEntry> list) {
@@ -399,30 +411,64 @@ class CaptureViewModel extends ChangeNotifier {
   }
 
   void toggleTag(String tag) {
-    if (_tags.contains(tag)) {
-      _tags.remove(tag);
+    final normalized = _normalizeTag(tag);
+    if (normalized.isEmpty) return;
+
+    if (_tags.contains(normalized)) {
+      _tags.remove(normalized);
     } else {
-      _tags.add(tag);
+      _tags.add(normalized);
     }
     notifyListeners();
   }
 
   void removeTag(String tag) {
-    _tags.remove(tag);
+    final normalized = _normalizeTag(tag);
+    _tags.remove(normalized);
     notifyListeners();
   }
 
   void addCustomTagFromInput() {
-    final raw = tagInputController.text.trim();
-    if (raw.isEmpty) return;
+    final normalized = _normalizeTag(tagInputController.text);
+    if (normalized.isEmpty) return;
 
-    final normalized = raw.startsWith('#') ? raw : '#$raw';
     if (!_tags.contains(normalized)) {
       _tags.add(normalized);
     }
 
     tagInputController.clear();
     notifyListeners();
+  }
+
+  Future<void> loadRecommendedTags({bool forceRefresh = false}) async {
+    if (_isRecommendedTagsLoading) return;
+    if (_recommendedTagsLoadedOnce && !forceRefresh) return;
+
+    _isRecommendedTagsLoading = true;
+    _recommendedTagsError = null;
+    notifyListeners();
+
+    try {
+      final result = await _repository.fetchRecommendedTags();
+
+      final normalizedList = result
+          .map(_normalizeTag)
+          .where((e) => e.isNotEmpty)
+          .toSet()
+          .toList();
+
+      _recommendedTags
+        ..clear()
+        ..addAll(normalizedList);
+
+      _recommendedTagsLoadedOnce = true;
+    } catch (e, st) {
+      debugPrint('loadRecommendedTags failed: $e\n$st');
+      _recommendedTagsError = e.toString();
+    } finally {
+      _isRecommendedTagsLoading = false;
+      notifyListeners();
+    }
   }
 
   Set<String> get existingEntryDays {

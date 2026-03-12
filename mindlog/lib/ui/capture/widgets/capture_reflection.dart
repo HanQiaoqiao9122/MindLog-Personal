@@ -64,6 +64,7 @@ class _CaptureReflectionState extends State<CaptureReflection> {
     return SafeArea(
       child: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.only(bottom: 0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -71,8 +72,13 @@ class _CaptureReflectionState extends State<CaptureReflection> {
               date: selectedDate,
               onTap: () async {
                 await vm.ensureEntriesLoaded();
-                debugPrint('before open picker, vm.selectedDate = ${vm.selectedDate}');
-                debugPrint('before open picker, existingEntryDays = ${vm.existingEntryDays}');
+                debugPrint(
+                  'before open picker, vm.selectedDate = ${vm.selectedDate}',
+                );
+                debugPrint(
+                  'before open picker, existingEntryDays = ${vm.existingEntryDays}',
+                );
+
                 final picked = await _showDatePickerSheet(
                   context,
                   initialDate: selectedDate,
@@ -85,7 +91,6 @@ class _CaptureReflectionState extends State<CaptureReflection> {
               },
             ),
             const SizedBox(height: 16),
-
             TextField(
               controller: vm.reflectionController,
               maxLines: null,
@@ -109,9 +114,7 @@ class _CaptureReflectionState extends State<CaptureReflection> {
                 color: Color(0xFF0F172A),
               ),
             ),
-
             const SizedBox(height: 16),
-
             if (!hasPhotos) ...[
               _RowTile(
                 icon: Icons.image_outlined,
@@ -125,10 +128,8 @@ class _CaptureReflectionState extends State<CaptureReflection> {
                 onRemove: vm.removeImageAt,
               ),
             ],
-
             const SizedBox(height: 10),
             const Divider(height: 28, color: Color(0xFFF1F5F9)),
-
             _RowTile(
               icon: Icons.tag_outlined,
               title: 'Topic Tags',
@@ -233,7 +234,7 @@ class _DateChip extends StatelessWidget {
 Future<DateTime?> _showDatePickerSheet(
   BuildContext context, {
   required DateTime initialDate,
-  required Set<String> disabledDays, // yyyy-mm-dd
+  required Set<String> disabledDays,
 }) {
   DateTime temp = DateTime(initialDate.year, initialDate.month, initialDate.day);
   DateTime viewMonth = DateTime(initialDate.year, initialDate.month, 1);
@@ -410,7 +411,6 @@ Future<DateTime?> _showDatePickerSheet(
                         ],
                       ),
                       const SizedBox(height: 16),
-
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
@@ -463,9 +463,7 @@ Future<DateTime?> _showDatePickerSheet(
                           ],
                         ),
                       ),
-
                       const SizedBox(height: 16),
-
                       const Padding(
                         padding: EdgeInsets.symmetric(horizontal: 6),
                         child: Row(
@@ -481,9 +479,7 @@ Future<DateTime?> _showDatePickerSheet(
                           ],
                         ),
                       ),
-
                       const SizedBox(height: 10),
-
                       GridView.count(
                         crossAxisCount: 7,
                         shrinkWrap: true,
@@ -493,9 +489,7 @@ Future<DateTime?> _showDatePickerSheet(
                         childAspectRatio: 1.1,
                         children: cells,
                       ),
-
                       const SizedBox(height: 18),
-
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton(

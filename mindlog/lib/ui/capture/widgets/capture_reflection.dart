@@ -7,109 +7,149 @@ import 'package:image_picker/image_picker.dart';
 import '../view_models/capture_view_model.dart';
 import 'capture_tags.dart';
 
-class CaptureReflection extends StatelessWidget {
+class CaptureReflection extends StatefulWidget {
   const CaptureReflection({super.key});
 
   @override
-Widget build(BuildContext context) {
-  final vm = context.watch<CaptureViewModel>();
+  State<CaptureReflection> createState() => _CaptureReflectionState();
+}
 
-  final tagPreview = vm.tags.isEmpty
-      ? 'Tap to add topics and labels...'
-      : vm.tags.join(' ');
+class _CaptureReflectionState extends State<CaptureReflection> {
+  bool _didInit = false;
+  bool _isShowingDatePicker = false;
 
-  final hasPhotos = vm.images.isNotEmpty;
-  final selectedDate = vm.selectedDate;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didInit) return;
+    _didInit = true;
 
-  final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final vm = context.read<CaptureViewModel>();
 
-  return SafeArea(
-    child: SingleChildScrollView(
-      //padding: EdgeInsets.fromLTRB(24, 72, 24, 24 + bottomInset),
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _DateChip(
-            date: selectedDate,
-            onTap: () async {
-  // 确保 entries 已加载
-  await vm.ensureEntriesLoaded();
+      final shouldOpenPicker = await vm.prepareInitialReflectionDate();
 
-  final picked = await _showDatePickerSheet(
-    context,
-    initialDate: selectedDate,
-    disabledDays: vm.existingEntryDays, // Set<String> 例如 "2026-03-11"
-  );
+      if (!mounted) return;
+      if (!shouldOpenPicker) return;
+      if (_isShowingDatePicker) return;
 
-  if (picked != null) vm.setDate(picked);
-},
-          ),
-          const SizedBox(height: 16),
+      _isShowingDatePicker = true;
 
-          TextField(
-            controller: vm.reflectionController,
-            maxLines: null,
-            minLines: 10,
-            onChanged: (_) => vm.notifyListeners(),
-            decoration: const InputDecoration(
-              hintText: "What's on your mind? Just let it flow...",
-              hintStyle: TextStyle(
-                color: Color(0xFFCBD5E1),
-                fontWeight: FontWeight.w500,
+      final picked = await _showDatePickerSheet(
+        context,
+        initialDate: vm.selectedDate,
+        disabledDays: vm.existingEntryDays,
+      );
+
+      _isShowingDatePicker = false;
+
+      if (!mounted) return;
+      if (picked != null) {
+        vm.setDate(picked);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = context.watch<CaptureViewModel>();
+
+    final tagPreview = vm.tags.isEmpty
+        ? 'Tap to add topics and labels...'
+        : vm.tags.join(' ');
+
+    final hasPhotos = vm.images.isNotEmpty;
+    final selectedDate = vm.selectedDate;
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.only(bottom: 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _DateChip(
+              date: selectedDate,
+              onTap: () async {
+                await vm.ensureEntriesLoaded();
+                debugPrint(
+                  'before open picker, vm.selectedDate = ${vm.selectedDate}',
+                );
+                debugPrint(
+                  'before open picker, existingEntryDays = ${vm.existingEntryDays}',
+                );
+
+                final picked = await _showDatePickerSheet(
+                  context,
+                  initialDate: selectedDate,
+                  disabledDays: vm.existingEntryDays,
+                );
+
+                if (picked != null) {
+                  vm.setDate(picked);
+                }
+              },
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: vm.reflectionController,
+              maxLines: null,
+              minLines: 10,
+              onChanged: (_) => vm.notifyListeners(),
+              decoration: const InputDecoration(
+                hintText: "What's on your mind? Just let it flow...",
+                hintStyle: TextStyle(
+                  color: Color(0xFFCBD5E1),
+                  fontWeight: FontWeight.w500,
+                ),
+                border: InputBorder.none,
+                filled: true,
+                fillColor: Colors.white,
+                contentPadding: EdgeInsets.zero,
               ),
-              border: InputBorder.none,
-              filled: true,
-              fillColor: Colors.white,
-              contentPadding: EdgeInsets.zero,
+              style: const TextStyle(
+                fontSize: 18,
+                height: 1.4,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF0F172A),
+              ),
             ),
-            style: const TextStyle(
-              fontSize: 18,
-              height: 1.4,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF0F172A),
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          if (!hasPhotos) ...[
+            const SizedBox(height: 16),
+            if (!hasPhotos) ...[
+              _RowTile(
+                icon: Icons.image_outlined,
+                title: 'Add photos (up to 3)',
+                onTap: vm.pickMoreImages,
+              ),
+            ] else ...[
+              _PhotosStrip(
+                images: vm.images,
+                onAdd: vm.pickMoreImages,
+                onRemove: vm.removeImageAt,
+              ),
+            ],
+            const SizedBox(height: 10),
+            const Divider(height: 28, color: Color(0xFFF1F5F9)),
             _RowTile(
-              icon: Icons.image_outlined,
-              title: 'Add photos (up to 3)',
-              onTap: vm.pickMoreImages,
-            ),
-          ] else ...[
-            _PhotosStrip(
-              images: vm.images,
-              onAdd: vm.pickMoreImages,
-              onRemove: vm.removeImageAt,
+              icon: Icons.tag_outlined,
+              title: 'Topic Tags',
+              subtitle: tagPreview,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ChangeNotifierProvider.value(
+                      value: context.read<CaptureViewModel>(),
+                      child: const CaptureTagsPage(),
+                    ),
+                  ),
+                );
+              },
             ),
           ],
-
-          const SizedBox(height: 10),
-          const Divider(height: 28, color: Color(0xFFF1F5F9)),
-
-          _RowTile(
-            icon: Icons.tag_outlined,
-            title: 'Topic Tags',
-            subtitle: tagPreview,
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => ChangeNotifierProvider.value(
-                    value: context.read<CaptureViewModel>(),
-                    child: const CaptureTagsPage(),
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
+        ),
       ),
-    ),
-  );
-}
+    );
+  }
 }
 
 class _DateChip extends StatelessWidget {
@@ -194,7 +234,7 @@ class _DateChip extends StatelessWidget {
 Future<DateTime?> _showDatePickerSheet(
   BuildContext context, {
   required DateTime initialDate,
-  required Set<String> disabledDays, // yyyy-mm-dd
+  required Set<String> disabledDays,
 }) {
   DateTime temp = DateTime(initialDate.year, initialDate.month, initialDate.day);
   DateTime viewMonth = DateTime(initialDate.year, initialDate.month, 1);
@@ -205,15 +245,44 @@ Future<DateTime?> _showDatePickerSheet(
   bool sameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+
+  bool isFuture(DateTime day) => day.isAfter(today);
+
   bool isDisabled(DateTime day) {
-    // 允许选当前已选日期（否则会出现“当前值都点不了”）
+    if (isFuture(day)) return true;
     if (sameDay(day, temp)) return false;
     return disabledDays.contains(keyOf(day));
   }
 
+  bool canGoNextMonth(DateTime currentViewMonth) {
+    final nextMonth = DateTime(
+      currentViewMonth.year,
+      currentViewMonth.month + 1,
+      1,
+    );
+
+    if (nextMonth.year > today.year) return false;
+    if (nextMonth.year == today.year && nextMonth.month > today.month) {
+      return false;
+    }
+    return true;
+  }
+
   const months = [
-    'January','February','March','April','May','June',
-    'July','August','September','October','November','December'
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December'
   ];
 
   return showModalBottomSheet<DateTime?>(
@@ -241,10 +310,7 @@ Future<DateTime?> _showDatePickerSheet(
                 Widget dayCell(DateTime day) {
                   final disabled = isDisabled(day);
                   final selected = sameDay(day, temp);
-                  final today = sameDay(
-                    day,
-                    DateTime.now(),
-                  );
+                  final future = isFuture(day);
 
                   final bg = selected
                       ? const Color(0xFF155DFC).withOpacity(0.12)
@@ -254,11 +320,13 @@ Future<DateTime?> _showDatePickerSheet(
                       ? const Color(0xFF155DFC).withOpacity(0.35)
                       : const Color(0xFFE2E8F0);
 
-                  final textColor = disabled
-                      ? const Color(0xFFCBD5E1)
-                      : (selected
-                          ? const Color(0xFF155DFC)
-                          : const Color(0xFF0F172A));
+                  final textColor = future
+                      ? const Color(0xFFE2E8F0)
+                      : disabled
+                          ? const Color(0xFFCBD5E1)
+                          : selected
+                              ? const Color(0xFF155DFC)
+                              : const Color(0xFF0F172A);
 
                   return Opacity(
                     opacity: disabled ? 0.5 : 1,
@@ -290,26 +358,23 @@ Future<DateTime?> _showDatePickerSheet(
                   );
                 }
 
-                // build month grid
                 final first = DateTime(viewMonth.year, viewMonth.month, 1);
                 final daysInMonth =
                     DateTime(viewMonth.year, viewMonth.month + 1, 0).day;
 
-                // Make Sunday=0 ... Saturday=6
-                final int firstWeekdaySunday0 = first.weekday % 7;
-
+                final firstWeekdaySunday0 = first.weekday % 7;
                 final cells = <Widget>[];
 
-                // leading blanks
                 for (int i = 0; i < firstWeekdaySunday0; i++) {
                   cells.add(const SizedBox.shrink());
                 }
 
-                // days
                 for (int d = 1; d <= daysInMonth; d++) {
                   final day = DateTime(viewMonth.year, viewMonth.month, d);
                   cells.add(dayCell(day));
                 }
+
+                final allowNextMonth = canGoNextMonth(viewMonth);
 
                 return Padding(
                   padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
@@ -346,8 +411,6 @@ Future<DateTime?> _showDatePickerSheet(
                         ],
                       ),
                       const SizedBox(height: 16),
-
-                      // Month header with arrows (like your screenshot)
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
@@ -385,7 +448,9 @@ Future<DateTime?> _showDatePickerSheet(
                             ),
                             _MonthArrow(
                               icon: Icons.chevron_right,
+                              enabled: allowNextMonth,
                               onTap: () {
+                                if (!allowNextMonth) return;
                                 setState(() {
                                   viewMonth = DateTime(
                                     viewMonth.year,
@@ -398,10 +463,7 @@ Future<DateTime?> _showDatePickerSheet(
                           ],
                         ),
                       ),
-
                       const SizedBox(height: 16),
-
-                      // weekday row (S M T W T F S)
                       const Padding(
                         padding: EdgeInsets.symmetric(horizontal: 6),
                         child: Row(
@@ -417,9 +479,7 @@ Future<DateTime?> _showDatePickerSheet(
                           ],
                         ),
                       ),
-
                       const SizedBox(height: 10),
-
                       GridView.count(
                         crossAxisCount: 7,
                         shrinkWrap: true,
@@ -429,9 +489,7 @@ Future<DateTime?> _showDatePickerSheet(
                         childAspectRatio: 1.1,
                         children: cells,
                       ),
-
                       const SizedBox(height: 18),
-
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton(
@@ -490,19 +548,28 @@ class _Weekday extends StatelessWidget {
 class _MonthArrow extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
-  const _MonthArrow({required this.icon, required this.onTap});
+  final bool enabled;
+
+  const _MonthArrow({
+    required this.icon,
+    required this.onTap,
+    this.enabled = true,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Icon(icon, color: const Color(0xFF0F172A)),
+    return Opacity(
+      opacity: enabled ? 1 : 0.35,
+      child: Material(
+        color: Colors.white,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: enabled ? onTap : null,
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Icon(icon, color: const Color(0xFF0F172A)),
+          ),
         ),
       ),
     );
@@ -525,7 +592,7 @@ class _PhotosStrip extends StatelessWidget {
     const tileSize = 86.0;
     const radius = 18.0;
 
-    final canAddMore = images.length < 9;
+    final canAddMore = images.length < 3;
     final itemCount = images.length + (canAddMore ? 1 : 0);
 
     return SizedBox(
@@ -682,7 +749,10 @@ class _RowTile extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded, color: Color(0xFFCBD5E1)),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: Color(0xFFCBD5E1),
+              ),
             ],
           ),
         ),
@@ -720,6 +790,7 @@ class _DashedBorderPainter extends CustomPainter {
 
     final path = Path()..addRRect(rrect);
     final metrics = path.computeMetrics().toList();
+
     for (final metric in metrics) {
       double distance = 0;
       while (distance < metric.length) {

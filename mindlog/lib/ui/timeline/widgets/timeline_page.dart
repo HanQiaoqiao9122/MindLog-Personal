@@ -93,11 +93,10 @@ class _TimelineBodyState extends State<_TimelineBody> {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: const ColorScheme.light(
-              primary: Color(0xFF2B7FFF),      // 选中日期 & 顶部条颜色
-              onPrimary: Colors.white,         // 顶部文字颜色
-              onSurface: Colors.black,       // 普通文字颜色
+              primary: Color(0xFF2B7FFF),
+              onPrimary: Colors.white,
+              onSurface: Colors.black,
             ),
-            //dialogBackgroundColor: Colors.white,
           ),
           child: child!,
         );
@@ -153,6 +152,7 @@ class _TimelineEntryItemState extends State<_TimelineEntryItem> {
       date: entry.entryDate,
       imageUrls: urls,
       isLoadingImages: loading,
+      isDraft: entry.status == 'raw_draft',
       onTap: widget.onTap,
     );
   }

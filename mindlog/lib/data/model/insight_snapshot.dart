@@ -34,7 +34,7 @@ class EmotionPoint {
 
 class InsightSnapshot {
   final String id;
-  final String? period; // last_7_days / monthly
+  final String? period; // last_7_days
   final DateTime? startDate;
   final DateTime? endDate;
 
@@ -56,9 +56,6 @@ class InsightSnapshot {
   final DateTime? bestPeriodEndDate;
   final String? bestPeriodSummary;
 
-  // monthly
-  final String? monthlySummary;
-
   final DateTime createdAt;
 
   const InsightSnapshot({
@@ -77,7 +74,6 @@ class InsightSnapshot {
     this.bestPeriodStartDate,
     this.bestPeriodEndDate,
     this.bestPeriodSummary,
-    this.monthlySummary,
   });
 
   static DateTime? _parseDate(dynamic v) {
@@ -115,13 +111,11 @@ class InsightSnapshot {
       bestPeriodStartDate: _parseDate(json['best_period_start_date']),
       bestPeriodEndDate: _parseDate(json['best_period_end_date']),
       bestPeriodSummary: json['best_period_summary'] as String?,
-      monthlySummary: json['monthly_summary'] as String?,
       createdAt: _parseDate(json['created_at']) ?? DateTime.now(),
     );
   }
 
   bool get isLast7Days => period == 'last_7_days';
-  bool get isMonthly => period == 'monthly';
 
   bool get hasBestPeriodCard =>
       bestPeriodStartDate != null &&

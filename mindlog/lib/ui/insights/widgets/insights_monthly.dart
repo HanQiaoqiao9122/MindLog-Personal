@@ -4,7 +4,12 @@ import 'package:provider/provider.dart';
 import '../view_models/insights_view_model.dart';
 
 class InsightsMonthly extends StatelessWidget {
-  const InsightsMonthly({super.key});
+  final InsightsViewModel viewModel;
+
+  const InsightsMonthly({
+    super.key,
+    required this.viewModel,
+  });
 
   @override
   Widget build(BuildContext context) {

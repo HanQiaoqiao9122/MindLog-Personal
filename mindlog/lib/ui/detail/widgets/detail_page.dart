@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../data/model/diary_entry.dart';
-import '../view_models/detail_view_models.dart';
 import '../../../data/repositories/diary_repository.dart';
+import '../../../routing/app_view.dart';
+import '../../core/ui/bottom_nav.dart';
+import '../view_models/detail_view_models.dart';
 
-import 'detail_header.dart';
 import 'detail_content.dart';
+import 'detail_header.dart';
 import 'detail_operate.dart';
 
 class DetailPage extends StatefulWidget {
   final DiaryEntry entry;
-
-  // ✅ 和 ProfilePage 一样：通过回调控制返回行为
   final VoidCallback onBack;
 
   const DetailPage({
@@ -39,12 +40,16 @@ class _DetailPageState extends State<DetailPage> {
         repository: repo,
       );
       created.addListener(_onVmChanged);
+
+      if (!mounted) return;
       setState(() => vm = created);
     });
   }
 
   void _onVmChanged() {
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   @override
@@ -54,72 +59,98 @@ class _DetailPageState extends State<DetailPage> {
     super.dispose();
   }
 
+  void _onBottomNavTap(AppView view) {
+    if (view == AppView.timeline) {
+      context.go('/timeline');
+      return;
+    }
+
+    if (view == AppView.capture) {
+      context.go('/capture');
+      return;
+    }
+
+    if (view == AppView.insights) {
+      context.go('/insights');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentVm = vm;
+
     if (currentVm == null) {
       return const Scaffold(
         backgroundColor: Colors.white,
-        body: SafeArea(child: Center(child: CircularProgressIndicator())),
+        body: SafeArea(
+          child: Center(
+            child: CircularProgressIndicator(),
+          ),
+        ),
       );
     }
 
     return ChangeNotifierProvider.value(
       value: currentVm,
-      child: Builder(
-        builder: (context) {
-          return Scaffold(
-            backgroundColor: Colors.white,
-            body: SafeArea(
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 120),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          DetailHeader(onBack: widget.onBack),
-                          const SizedBox(height: 18),
-                          const DetailContent(),
-                          const Divider(height: 24),
-                          DetailOperate(
-                            onRegenerate: () => context
-                                .read<DetailViewModel>()
-                                .regenerateWithAI(),
-                            onViewOriginal: () =>
-                                _showOriginalBottomSheet(context),
-                          ),
-                        ],
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        body: SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      DetailHeader(onBack: widget.onBack),
+                      const SizedBox(height: 18),
+                      const DetailContent(),
+                      const Divider(height: 24),
+                      DetailOperate(
+                        onRegenerate: () async {
+                          final vm = context.read<DetailViewModel>();
+
+                          await vm.regenerateWithAI();
+
+                          if (!mounted) return;
+
+                          final err = vm.error;
+                          if (err != null && err.isNotEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(err)),
+                            );
+                          }
+                        },
+                        onViewOriginal: () =>
+                            _showOriginalBottomSheet(context),
                       ),
-                    ),
+                      const SizedBox(height: 24),
+                    ],
                   ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 18,
-                    child: Center(
-                      child: DetailPlusFab(
-                        onTap: () {},
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-          );
-        },
+            ],
+          ),
+        ),
+        bottomNavigationBar: BottomNav(
+          currentView: AppView.timeline,
+          onTap: _onBottomNavTap,
+        ),
       ),
     );
   }
 
   void _showOriginalBottomSheet(BuildContext context) {
     final vm = context.read<DetailViewModel>();
+
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
       isScrollControlled: true,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+      ),
       builder: (_) {
         return SafeArea(
           child: Padding(
@@ -130,7 +161,10 @@ class _DetailPageState extends State<DetailPage> {
               children: [
                 const Text(
                   'Original input',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 Text(

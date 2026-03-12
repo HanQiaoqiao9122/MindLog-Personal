@@ -1,10 +1,26 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../view_models/capture_view_model.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
-class CaptureTagsPage extends StatelessWidget {
+import '../view_models/capture_view_model.dart';
+
+class CaptureTagsPage extends StatefulWidget {
   const CaptureTagsPage({super.key});
+
+  @override
+  State<CaptureTagsPage> createState() => _CaptureTagsPageState();
+}
+
+class _CaptureTagsPageState extends State<CaptureTagsPage> {
+  @override
+  void initState() {
+    super.initState();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<CaptureViewModel>().loadRecommendedTags();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -15,7 +31,6 @@ class CaptureTagsPage extends StatelessWidget {
       body: SafeArea(
         child: Stack(
           children: [
-            // content
             Positioned.fill(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(24, 72, 24, 120),
@@ -45,7 +60,6 @@ class CaptureTagsPage extends StatelessWidget {
 
                     const SizedBox(height: 26),
 
-                    // Selected section
                     if (vm.tags.isNotEmpty) ...[
                       const Text(
                         'SELECTED',
@@ -70,7 +84,6 @@ class CaptureTagsPage extends StatelessWidget {
                       const SizedBox(height: 26),
                     ],
 
-                    // Create custom
                     const Text(
                       'CREATE CUSTOM',
                       style: TextStyle(
@@ -137,9 +150,10 @@ class CaptureTagsPage extends StatelessWidget {
                           child: ElevatedButton(
                             onPressed: vm.addCustomTagFromInput,
                             style: ElevatedButton.styleFrom(
-                              padding: EdgeInsets.zero, 
-                              minimumSize: Size.zero,   
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap, 
+                              padding: EdgeInsets.zero,
+                              minimumSize: Size.zero,
+                              tapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
                               backgroundColor: const Color(0xFF0F172A),
                               foregroundColor: Colors.white,
                               shape: RoundedRectangleBorder(
@@ -147,7 +161,7 @@ class CaptureTagsPage extends StatelessWidget {
                               ),
                               elevation: 0,
                             ),
-                            child: const Center(   
+                            child: const Center(
                               child: Icon(Icons.add, size: 24),
                             ),
                           ),
@@ -157,7 +171,6 @@ class CaptureTagsPage extends StatelessWidget {
 
                     const SizedBox(height: 26),
 
-                    // Recommended
                     const Text(
                       'RECOMMENDED',
                       style: TextStyle(
@@ -169,30 +182,37 @@ class CaptureTagsPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
 
-                    ...vm.recommendedTags.map((t) {
-                      final selected = vm.isTagSelected(t);
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: _RecommendTile(
-                          tag: t,
-                          selected: selected,
-                          onTap: () => vm.toggleTag(t),
-                        ),
-                      );
-                    }),
+                    if (vm.isRecommendedTagsLoading)
+                      const _RecommendedLoading()
+                    else if (vm.recommendedTagsError != null)
+                      _RecommendedError(
+                        onRetry: () => vm.loadRecommendedTags(forceRefresh: true),
+                      )
+                    else if (vm.recommendedTags.isEmpty)
+                      const _RecommendedEmpty()
+                    else
+                      ...vm.recommendedTags.map((t) {
+                        final selected = vm.isTagSelected(t);
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: _RecommendTile(
+                            tag: t,
+                            selected: selected,
+                            onTap: () => vm.toggleTag(t),
+                          ),
+                        );
+                      }),
                   ],
                 ),
               ),
             ),
 
-            // back button
             Positioned(
               left: 16,
               top: 10,
               child: _BackButton(onTap: () => Navigator.pop(context)),
             ),
 
-            // Done button
             Positioned(
               left: 24,
               right: 24,
@@ -309,7 +329,11 @@ class _SelectedChip extends StatelessWidget {
           const SizedBox(width: 10),
           GestureDetector(
             onTap: onRemove,
-            child: const Icon(Icons.close_rounded, color: Colors.white, size: 18),
+            child: const Icon(
+              Icons.close_rounded,
+              color: Colors.white,
+              size: 18,
+            ),
           ),
         ],
       ),
@@ -331,7 +355,8 @@ class _RecommendTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? const Color(0xFF155DFC).withOpacity(0.08) : Colors.white,
+      color:
+          selected ? const Color(0xFF155DFC).withOpacity(0.08) : Colors.white,
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         onTap: onTap,
@@ -341,7 +366,9 @@ class _RecommendTile extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: selected ? const Color(0xFF155DFC).withOpacity(0.35) : const Color(0xFFE2E8F0),
+              color: selected
+                  ? const Color(0xFF155DFC).withOpacity(0.35)
+                  : const Color(0xFFE2E8F0),
             ),
           ),
           child: Row(
@@ -351,7 +378,9 @@ class _RecommendTile extends StatelessWidget {
                   tag,
                   style: TextStyle(
                     fontWeight: FontWeight.w900,
-                    color: selected ? const Color(0xFF155DFC) : const Color(0xFF0F172A),
+                    color: selected
+                        ? const Color(0xFF155DFC)
+                        : const Color(0xFF0F172A),
                   ),
                 ),
               ),
@@ -359,7 +388,9 @@ class _RecommendTile extends StatelessWidget {
                 width: 32,
                 height: 32,
                 decoration: BoxDecoration(
-                  color: selected ? const Color(0xFF155DFC) : const Color(0xFFF1F5F9),
+                  color: selected
+                      ? const Color(0xFF155DFC)
+                      : const Color(0xFFF1F5F9),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
@@ -370,6 +401,80 @@ class _RecommendTile extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RecommendedLoading extends StatelessWidget {
+  const _RecommendedLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      alignment: Alignment.center,
+      child: const CircularProgressIndicator(),
+    );
+  }
+}
+
+class _RecommendedError extends StatelessWidget {
+  final VoidCallback onRetry;
+
+  const _RecommendedError({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7ED),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFFED7AA)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Failed to load recommended tags.',
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF9A3412),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextButton(
+            onPressed: onRetry,
+            child: const Text('Retry'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RecommendedEmpty extends StatelessWidget {
+  const _RecommendedEmpty();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: const Text(
+        'No recommended tags yet.',
+        style: TextStyle(
+          fontWeight: FontWeight.w700,
+          color: Color(0xFF64748B),
         ),
       ),
     );

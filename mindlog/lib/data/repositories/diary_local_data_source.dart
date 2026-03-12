@@ -2,16 +2,17 @@
 import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
+import 'auth_repository.dart';
 
 import '../model/diary_entry.dart';
 import '../model/diary_schema.dart';
 
 class PendingDiaryImageRow {
   final String id;
-  final String entryDate; // YYYY-MM-DD
-  final String? cameraPath; // NEW
+  final String entryDate;
+  final String? cameraPath;
   final String localPath;
-  final String? remotePath; // NEW
+  final String? remotePath;
   final DateTime createdAt;
 
   PendingDiaryImageRow({
@@ -27,32 +28,14 @@ class PendingDiaryImageRow {
 abstract class IDiaryLocalDataSource {
   Future<List<DiaryEntry>> getEntries();
   Future<List<DiaryEntry>> getPendingEntries();
-
-  /// Delete all pending images for a day (used for "images update = replace" behavior)
   Future<void> deletePendingImagesByDate(DateTime entryDate);
-
-  /// Save/upsert one day only (single-row-per-day locally).
   Future<void> saveEntry(DiaryEntry entry, {bool? isPending});
-
-  /// Bulk save (cache refresh)
   Future<void> saveEntries(List<DiaryEntry> entries, {bool? isPending});
-
   Future<void> deleteEntryById(String id);
-
-  /// Single-row-per-day helper
   Future<void> deleteEntryByDate(DateTime entryDate);
-
-  /// Danger: clears everything including pending
   Future<void> clearEntries();
-
-  /// Safer: clear only non-pending cache rows, keep pending drafts
   Future<void> clearNonPendingEntries();
 
-  // ----------------------------
-  // Offline pending images queue
-  // ----------------------------
-
-  /// v8: support three paths (camera/local/remote)
   Future<void> enqueuePendingImage({
     required DateTime entryDate,
     String? cameraPath,
@@ -61,12 +44,9 @@ abstract class IDiaryLocalDataSource {
   });
 
   Future<List<PendingDiaryImageRow>> getPendingImages();
-
   Future<List<PendingDiaryImageRow>> getPendingImagesByDate(DateTime entryDate);
-
   Future<void> deletePendingImageById(String id);
 
-  /// Mark uploaded by filling remote_path
   Future<void> markPendingImageUploaded({
     required String id,
     required String remotePath,
@@ -74,6 +54,10 @@ abstract class IDiaryLocalDataSource {
 }
 
 class SqliteDiaryDataSource implements IDiaryLocalDataSource {
+  final IAuthRepository authRepository;
+
+  SqliteDiaryDataSource(this.authRepository);
+
   static Database? _database;
 
   Future<Database> get database async {
@@ -82,8 +66,6 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
     return _database!;
   }
 
-  // IMPORTANT: bump version when schema changes
-  // v8: pending_diary_images adds camera_path + remote_path
   Future<Database> _initDB(String filePath) async {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, filePath);
@@ -111,7 +93,6 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
       } catch (_) {}
     }
 
-    // v4+ diary columns safety
     if (oldVersion < 4) {
       await addCol(
         'ALTER TABLE ${DiarySchema.table} ADD COLUMN entry_date TEXT',
@@ -157,7 +138,6 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
       await addCol('ALTER TABLE ${DiarySchema.table} ADD COLUMN user_id TEXT');
     }
 
-    // Ensure pending table exists (whatever schema it is)
     if (oldVersion < 7) {
       try {
         await db.execute(DiarySchema.sqliteCreatePendingImagesTable);
@@ -165,14 +145,11 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
       await _ensurePendingImagesIndex(db);
     }
 
-    // Ensure v8 schema for pending images
     if (oldVersion < 8) {
       await _migratePendingImagesToV8(db);
       await _ensurePendingImagesIndex(db);
     }
   }
-
-  // ---------- Unique per day helpers ----------
 
   Future<void> _ensureUniquePerDay(Database db) async {
     try {
@@ -290,8 +267,6 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
     return '$yyyy-$mm-$dd';
   }
 
-  // ---------- Serialization ----------
-
   DiaryEntry _fromDbRow(Map<String, Object?> row) {
     final json = <String, dynamic>{}..addAll(row);
 
@@ -359,13 +334,17 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
     );
   }
 
-  // ---------- Queries ----------
-
   @override
   Future<List<DiaryEntry>> getEntries() async {
     final db = await database;
+    final userId = authRepository.currentUser?.id;
+    if (userId == null) {
+      throw Exception('User is not authenticated');
+    }
     final result = await db.query(
       DiarySchema.table,
+      where: 'user_id = ?',
+      whereArgs: [userId],
       orderBy: 'entry_date DESC, COALESCE(updated_at, created_at) DESC',
     );
     return result.map(_fromDbRow).toList();
@@ -374,16 +353,19 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
   @override
   Future<List<DiaryEntry>> getPendingEntries() async {
     final db = await database;
+    final userId = authRepository.currentUser?.id;
+
+    if (userId == null) {
+      throw Exception('User is not authenticated');
+    }
     final result = await db.query(
       DiarySchema.table,
-      where: 'is_pending = ?',
-      whereArgs: [1],
+      where: 'is_pending = ? AND user_id = ?',
+      whereArgs: [1, userId],
       orderBy: 'entry_date ASC, created_at ASC',
     );
     return result.map(_fromDbRow).toList();
   }
-
-  // ---------- Pending flag helpers ----------
 
   Future<int?> _getExistingPendingFlagByDate(
     Database db,
@@ -403,8 +385,6 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
     if (v is num) return v.toInt();
     return null;
   }
-
-  // ---------- Mutations ----------
 
   @override
   Future<void> deleteEntryById(String id) async {
@@ -427,11 +407,9 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
   Future<void> saveEntry(DiaryEntry entry, {bool? isPending}) async {
     final db = await database;
 
-    // read old pending flag BEFORE deleting
     final oldFlag = await _getExistingPendingFlagByDate(db, entry.entryDate);
     final resolvedPending = isPending ?? ((oldFlag ?? 0) == 1);
 
-    // single-row-per-day: delete day then insert
     await deleteEntryByDate(entry.entryDate);
 
     await db.insert(
@@ -449,7 +427,6 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
       for (final e in entries) {
         final day = _dateOnlyString(e.entryDate);
 
-        // fetch old pending flag for that day (within txn)
         int old = 0;
         try {
           final rows = await txn.query(
@@ -494,10 +471,6 @@ class SqliteDiaryDataSource implements IDiaryLocalDataSource {
     final db = await database;
     await db.delete(DiarySchema.table, where: 'is_pending = ?', whereArgs: [0]);
   }
-
-  // ----------------------------
-  // Pending images
-  // ----------------------------
 
   String _pendingImageId() => 'pimg_${DateTime.now().microsecondsSinceEpoch}';
 

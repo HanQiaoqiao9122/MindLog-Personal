@@ -1,49 +1,48 @@
 import 'package:flutter/foundation.dart';
 import '../model/insight_snapshot.dart';
+import '../model/monthly_insight.dart';
 import 'insights_remote_data_source.dart';
+import 'monthly_insights_remote_data_source.dart';
 
 class InsightsRepository {
-  final InsightsRemoteDataSource _remote;
+  final InsightsRemoteDataSource _weeklyRemote;
+  final MonthlyInsightsRemoteDataSource _monthlyRemote;
 
-  final ValueNotifier<InsightSnapshot?> last7DaysNotifier =
-      ValueNotifier<InsightSnapshot?>(null);
+  final ValueNotifier<InsightSnapshot?> weeklyNotifier = ValueNotifier(null);
+  final ValueNotifier<MonthlyInsight?> monthlyNotifier = ValueNotifier(null);
 
-  final ValueNotifier<InsightSnapshot?> monthlyNotifier =
-      ValueNotifier<InsightSnapshot?>(null);
+  // 新增：加载中状态，用于 UI 显示 loading 动画
+  final ValueNotifier<bool> isLoading = ValueNotifier(false);
 
-  InsightsRepository({InsightsRemoteDataSource? remote})
-    : _remote = remote ?? InsightsRemoteDataSource();
+  InsightsRepository({
+    InsightsRemoteDataSource? weeklyRemote,
+    MonthlyInsightsRemoteDataSource? monthlyRemote,
+  }) : _weeklyRemote = weeklyRemote ?? InsightsRemoteDataSource(),
+       _monthlyRemote = monthlyRemote ?? MonthlyInsightsRemoteDataSource();
 
-  /// Load latest rolling last 7 days insight
-  Future<InsightSnapshot?> loadLatestLast7Days() async {
-    final insight = await _remote.fetchLatestLast7Days();
-    last7DaysNotifier.value = insight;
-    return insight;
+  // 同时并行加载周报和月报，优化页面打开速度
+  Future<void> loadAll() async {
+    isLoading.value = true;
+    try {
+      await Future.wait([loadWeekly(), loadMonthly()]);
+    } finally {
+      isLoading.value = false;
+    }
   }
 
-  /// Load latest monthly summary insight
-  Future<InsightSnapshot?> loadLatestMonthly() async {
-    final insight = await _remote.fetchLatestMonthly();
-    monthlyNotifier.value = insight;
-    return insight;
+  Future<void> loadWeekly() async {
+    final data = await _weeklyRemote.fetchLatestLast7Days();
+    weeklyNotifier.value = data;
   }
 
-  /// Single Insight page entry point
-  Future<void> loadAllInsights() async {
-    final last7 = await _remote.fetchLatestLast7Days();
-    final monthly = await _remote.fetchLatestMonthly();
-
-    last7DaysNotifier.value = last7;
-    monthlyNotifier.value = monthly;
-  }
-
-  void clear() {
-    last7DaysNotifier.value = null;
-    monthlyNotifier.value = null;
+  Future<void> loadMonthly() async {
+    final data = await _monthlyRemote.fetchLatestMonthly();
+    monthlyNotifier.value = data;
   }
 
   void dispose() {
-    last7DaysNotifier.dispose();
+    weeklyNotifier.dispose();
     monthlyNotifier.dispose();
+    isLoading.dispose();
   }
 }

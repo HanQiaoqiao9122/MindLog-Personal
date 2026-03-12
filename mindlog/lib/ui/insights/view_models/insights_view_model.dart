@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:mindlog/data/repositories/insights_repository.dart';
 
 import '../../../data/model/diary_entry.dart';
+import '../../../data/model/insight_snapshot.dart';
+import '../../../data/model/monthly_insight.dart';
 import '../../../data/repositories/diary_repository.dart';
 import '../../core/models/mood.dart';
 
@@ -70,30 +73,44 @@ class MonthlyInsightItem {
 
 class InsightsViewModel extends ChangeNotifier {
   final IDiaryRepository _diaryRepository;
+  final InsightsRepository _insightsRepository;
 
   InsightsViewModel({
     required IDiaryRepository diaryRepository,
-  }) : _diaryRepository = diaryRepository;
+    required InsightsRepository insightsRepository,
+  })  : _diaryRepository = diaryRepository,
+        _insightsRepository = insightsRepository;
 
   InsightsTab _selectedTab = InsightsTab.weekly;
 
   bool _isLoading = false;
   bool _isInitialized = false;
+  String? _errorMessage;
 
   int _totalEntries = 0;
   int _recentEntries = 0;
   List<WeeklyEmotionPoint> _weeklyEmotionPoints = const [];
 
+  InsightSnapshot? _weeklySnapshot;
+  MonthlyInsight? _monthlySnapshot;
+
   VoidCallback? _entriesListener;
+  VoidCallback? _weeklyListener;
+  VoidCallback? _monthlyListener;
 
   InsightsTab get selectedTab => _selectedTab;
   bool get isWeekly => _selectedTab == InsightsTab.weekly;
   bool get isMonthly => _selectedTab == InsightsTab.monthly;
 
   bool get isLoading => _isLoading;
+  String? get errorMessage => _errorMessage;
+
   int get totalEntries => _totalEntries;
   int get recentEntries => _recentEntries;
   List<WeeklyEmotionPoint> get weeklyEmotionPoints => _weeklyEmotionPoints;
+
+  InsightSnapshot? get weeklySnapshot => _weeklySnapshot;
+  MonthlyInsight? get monthlySnapshot => _monthlySnapshot;
 
   String get title => 'Insights';
   String get subtitle => 'Your reflection journey analyzed';
@@ -106,37 +123,58 @@ class InsightsViewModel extends ChangeNotifier {
     notifyListeners();
 
     _entriesListener = () {
-      final entries = _diaryRepository.entriesNotifier.value;
+      final diaryEntries = _diaryRepository.entriesNotifier.value;
+      _applyEntries(diaryEntries);
+      notifyListeners();
+    };
 
-      debugPrint('=== Insights notifier update ===');
-      debugPrint('entries length: ${entries.length}');
-      for (final e in entries) {
-        debugPrint(
-          'entry -> date=${e.entryDate}, emoji=${e.emoji}, content=${e.content}',
-        );
-      }
+    _weeklyListener = () {
+      _weeklySnapshot = _insightsRepository.weeklyNotifier.value;
+      notifyListeners();
+    };
 
-      _applyEntries(entries);
+    _monthlyListener = () {
+      _monthlySnapshot = _insightsRepository.monthlyNotifier.value;
       notifyListeners();
     };
 
     _diaryRepository.entriesNotifier.addListener(_entriesListener!);
+    _insightsRepository.weeklyNotifier.addListener(_weeklyListener!);
+    _insightsRepository.monthlyNotifier.addListener(_monthlyListener!);
 
     try {
       final entries = await _diaryRepository.fetchEntries();
-
-      debugPrint('=== Insights init fetch ===');
-      debugPrint('entries length: ${entries.length}');
-      for (final e in entries) {
-        debugPrint(
-          'entry -> date=${e.entryDate}, emoji=${e.emoji}, content=${e.content}',
-        );
-      }
-
       _applyEntries(entries);
+
+      await _insightsRepository.loadAll();
+      _weeklySnapshot = _insightsRepository.weeklyNotifier.value;
+      _monthlySnapshot = _insightsRepository.monthlyNotifier.value;
     } catch (e, st) {
       debugPrint('Insights init error: $e');
       debugPrintStack(stackTrace: st);
+      _errorMessage = 'Failed to load insights.';
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> refreshAll() async {
+    try {
+      _errorMessage = null;
+      _isLoading = true;
+      notifyListeners();
+
+      final entries = await _diaryRepository.fetchEntries();
+      _applyEntries(entries);
+
+      await _insightsRepository.loadAll();
+      _weeklySnapshot = _insightsRepository.weeklyNotifier.value;
+      _monthlySnapshot = _insightsRepository.monthlyNotifier.value;
+    } catch (e, st) {
+      debugPrint('Insights refresh error: $e');
+      debugPrintStack(stackTrace: st);
+      _errorMessage = 'Failed to refresh insights.';
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -246,132 +284,217 @@ class InsightsViewModel extends ChangeNotifier {
 
   String get weeklyTrendTitle => '1-WEEK EMOTION TREND';
 
-  String get weeklyTrendSummary {
-    final valid = _weeklyEmotionPoints.where((e) => e.hasData).toList();
-    if (valid.isEmpty) return 'No data';
-
-    final avg =
-        valid.map((e) => e.level!).reduce((a, b) => a + b) / valid.length;
-
-    if (avg >= 0.85) return 'Very positive';
-    if (avg >= 0.65) return 'Generally positive';
-    if (avg >= 0.45) return 'Balanced';
-    if (avg >= 0.25) return 'A bit low';
-    return 'Needs care';
-  }
+  String get weeklyTrendSummary => _weeklySnapshot?.overallMoodWord ??'';
 
   String get overallMoodTitle => 'Overall Mood';
 
-  String get overallMoodDescription {
-    final valid = _weeklyEmotionPoints.where((e) => e.hasData).toList();
-    if (valid.isEmpty) {
-      return 'No mood data found in the last 7 days yet. Start writing daily reflections to see your emotional trend.';
-    }
-
-    final avg =
-        valid.map((e) => e.level!).reduce((a, b) => a + b) / valid.length;
-
-    if (avg >= 0.85) {
-      return 'Very positive — Your recent entries reflect strong positive emotions and a steady emotional rhythm.';
-    }
-    if (avg >= 0.65) {
-      return 'Generally positive — Your emotional state looks stable overall, with more uplifting moments than difficult ones.';
-    }
-    if (avg >= 0.45) {
-      return 'Balanced — Your recent emotions show a natural mix of ups and downs, with a fairly steady baseline.';
-    }
-    if (avg >= 0.25) {
-      return 'A bit low — Your recent mood trend suggests some emotional strain. Gentle routines and rest may help.';
-    }
-    return 'Needs care — Your recent entries show lower emotional energy. Consider slowing down and giving yourself extra support.';
-  }
+String get overallMoodDescription =>
+    (_weeklySnapshot?.overallMoodWord ?? '') + ' - ' +
+    (_weeklySnapshot?.overallMoodText ?? '');
 
   String get weeklyHighlightTitle => '7-DAY HIGHLIGHT';
   String get weeklyHighlightLabel => 'BEST PERIOD';
-  String get weeklyHighlightDateRange => 'Mar 5 – Feb 27';
-  String get weeklyHighlightDescription =>
-      'This was your most emotionally positive week with an average sentiment of 15%. Your reflections showed consistent growth, resilience, and self-awareness.';
 
-  List<WeeklyHighlightChip> get weeklyHighlightChips => const [
-    WeeklyHighlightChip(emoji: '🤩', label: 'Mar 5'),
-    WeeklyHighlightChip(emoji: '😊', label: 'Mar 4'),
-    WeeklyHighlightChip(emoji: '😌', label: 'Mar 3'),
-    WeeklyHighlightChip(emoji: '🥺', label: 'Mar 2'),
-    WeeklyHighlightChip(emoji: '😰', label: 'Mar 1'),
-    WeeklyHighlightChip(emoji: '😐', label: 'Feb 28'),
-    WeeklyHighlightChip(emoji: '😄', label: 'Feb 27'),
-  ];
+  String get weeklyHighlightDateRange {
+    final s = _weeklySnapshot?.bestPeriodStartDate;
+    final e = _weeklySnapshot?.bestPeriodEndDate;
+    if (s == null || e == null) return '';
+    return '${_formatMonthDay(s)} – ${_formatMonthDay(e)}';
+  }
+
+  String get weeklyHighlightDescription {
+    final text = _weeklySnapshot?.bestPeriodSummary?.trim();
+    if (text != null && text.isNotEmpty) return text;
+    return 'This was your most emotionally positive week with an average sentiment of 15%. Your reflections showed consistent growth, resilience, and self-awareness.';
+  }
+
+  List<WeeklyHighlightChip> get weeklyHighlightChips {
+    final snapshot = _weeklySnapshot;
+    if (snapshot == null ||
+        snapshot.bestPeriodStartDate == null ||
+        snapshot.bestPeriodEndDate == null) {
+      return const [
+        WeeklyHighlightChip(emoji: '🤩', label: 'Mar 5'),
+        WeeklyHighlightChip(emoji: '😊', label: 'Mar 4'),
+        WeeklyHighlightChip(emoji: '😌', label: 'Mar 3'),
+        WeeklyHighlightChip(emoji: '🥺', label: 'Mar 2'),
+        WeeklyHighlightChip(emoji: '😰', label: 'Mar 1'),
+        WeeklyHighlightChip(emoji: '😐', label: 'Feb 28'),
+        WeeklyHighlightChip(emoji: '😄', label: 'Feb 27'),
+      ];
+    }
+
+    final start = _dateOnly(snapshot.bestPeriodStartDate!);
+    final end = _dateOnly(snapshot.bestPeriodEndDate!);
+
+    final chips = <WeeklyHighlightChip>[];
+
+    for (final p in _weeklyEmotionPoints) {
+      final day = _findDayFromPoint(p);
+      if (day == null) continue;
+      if (day.isBefore(start) || day.isAfter(end)) continue;
+      if (p.emoji == null || p.emoji!.isEmpty) continue;
+
+      chips.add(
+        WeeklyHighlightChip(
+          emoji: p.emoji!,
+          label: _formatMonthDay(day),
+        ),
+      );
+    }
+
+    return chips;
+  }
 
   String get keyInsightsTitle => 'KEY INSIGHTS';
 
-  List<InsightItem> get insightItems => const [
-    InsightItem(
-      icon: Icons.favorite_border_rounded,
-      text:
-          'Your entries show a strong pattern of growth mindset, especially when facing challenges.',
-    ),
-    InsightItem(
-      icon: Icons.trending_up_rounded,
-      text:
-          'You tend to reflect more during weekday evenings, which aligns with better emotional processing.',
-    ),
-    InsightItem(
-      icon: Icons.auto_awesome_outlined,
-      text:
-          'Walking and nature activities consistently correlate with improved mood in your reflections.',
-    ),
-  ];
+  List<InsightItem> get insightItems {
+    final raw = _weeklySnapshot?.keyInsights ?? const [];
+    if (raw.isEmpty) {
+      return const [
+        InsightItem(
+          icon: Icons.favorite_border_rounded,
+          text:
+              'Your entries show a strong pattern of growth mindset, especially when facing challenges.',
+        ),
+        InsightItem(
+          icon: Icons.trending_up_rounded,
+          text:
+              'You tend to reflect more during weekday evenings, which aligns with better emotional processing.',
+        ),
+        InsightItem(
+          icon: Icons.auto_awesome_outlined,
+          text:
+              'Walking and nature activities consistently correlate with improved mood in your reflections.',
+        ),
+      ];
+    }
+
+    return raw.asMap().entries.map((entry) {
+      return InsightItem(
+        icon: _insightIconByIndex(entry.key),
+        text: entry.value,
+      );
+    }).toList();
+  }
 
   String get suggestionsTitle => 'AI SUGGESTIONS';
 
-  List<SuggestionItem> get suggestionItems => const [
-    SuggestionItem(
-      index: 1,
-      text:
-          'Consider scheduling regular nature walks to maintain emotional balance.',
-    ),
-    SuggestionItem(
-      index: 2,
-      text:
-          'Continue your evening reflection practice — it\'s working well for you.',
-    ),
-    SuggestionItem(
-      index: 3,
-      text:
-          'When feeling stuck, try taking a short break or changing your environment.',
-    ),
-  ];
+  List<SuggestionItem> get suggestionItems {
+    final raw = _weeklySnapshot?.aiSuggestions ?? const [];
+    if (raw.isEmpty) {
+      return const [
+        SuggestionItem(
+          index: 1,
+          text:
+              'Consider scheduling regular nature walks to maintain emotional balance.',
+        ),
+        SuggestionItem(
+          index: 2,
+          text:
+              'Continue your evening reflection practice — it\'s working well for you.',
+        ),
+        SuggestionItem(
+          index: 3,
+          text:
+              'When feeling stuck, try taking a short break or changing your environment.',
+        ),
+      ];
+    }
+
+    return raw.asMap().entries.map((entry) {
+      return SuggestionItem(
+        index: entry.key + 1,
+        text: entry.value,
+      );
+    }).toList();
+  }
 
   String get monthlyTitle => 'MONTHLY TIMELINE';
+
   String get monthlyDescription =>
       'Explore your monthly reflection reports. Each month shows your emotional journey and key insights.';
 
-  List<MonthlyInsightItem> get monthlyItems => const [
-    MonthlyInsightItem(
-      monthTitle: 'February 2026',
-      emoji: '😳',
-      entryCount: 5,
-      sentimentPercent: 10,
-      isLatest: true,
-    ),
-    MonthlyInsightItem(
-      monthTitle: 'January 2026',
-      emoji: '😳',
-      entryCount: 2,
-      sentimentPercent: 28,
-    ),
-    MonthlyInsightItem(
-      monthTitle: 'December 2025',
-      emoji: '😊',
-      entryCount: 1,
-      sentimentPercent: 60,
-    ),
-  ];
+  List<MonthlyInsightItem> get monthlyItems {
+    final monthly = _monthlySnapshot;
+    if (monthly == null) {
+      return const [
+        MonthlyInsightItem(
+          monthTitle: 'February 2026',
+          emoji: '😳',
+          entryCount: 5,
+          sentimentPercent: 10,
+          isLatest: true,
+        ),
+        MonthlyInsightItem(
+          monthTitle: 'January 2026',
+          emoji: '😳',
+          entryCount: 2,
+          sentimentPercent: 28,
+        ),
+        MonthlyInsightItem(
+          monthTitle: 'December 2025',
+          emoji: '😊',
+          entryCount: 1,
+          sentimentPercent: 60,
+        ),
+      ];
+    }
+
+    return const [];
+  }
+
+  IconData _insightIconByIndex(int index) {
+    const icons = [
+      Icons.favorite_border_rounded,
+      Icons.trending_up_rounded,
+      Icons.auto_awesome_outlined,
+    ];
+    return icons[index % icons.length];
+  }
+
+  DateTime? _findDayFromPoint(WeeklyEmotionPoint point) {
+    final today = _dateOnly(DateTime.now());
+    final startDay = _shiftDate(today, -6);
+
+    for (int i = 0; i < 7; i++) {
+      final day = _shiftDate(startDay, i);
+      if (point.dateLabel == '${day.day}' && point.dayLabel == _dayLabel(day)) {
+        return day;
+      }
+    }
+    return null;
+  }
+
+  String _formatMonthDay(DateTime d) {
+    const months = [
+      '',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${months[d.month]} ${d.day}';
+  }
 
   @override
   void dispose() {
     if (_entriesListener != null) {
       _diaryRepository.entriesNotifier.removeListener(_entriesListener!);
+    }
+    if (_weeklyListener != null) {
+      _insightsRepository.weeklyNotifier.removeListener(_weeklyListener!);
+    }
+    if (_monthlyListener != null) {
+      _insightsRepository.monthlyNotifier.removeListener(_monthlyListener!);
     }
     super.dispose();
   }

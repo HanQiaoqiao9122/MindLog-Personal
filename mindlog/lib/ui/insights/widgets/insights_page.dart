@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../data/repositories/diary_repository.dart';
+import '../../../data/repositories/insights_repository.dart';
 import '../view_models/insights_view_model.dart';
 import 'insights_header.dart';
 import 'insights_monthly.dart';
@@ -19,6 +20,7 @@ class InsightsPage extends StatelessWidget {
       create: (context) {
       final vm = InsightsViewModel(
         diaryRepository: context.read<IDiaryRepository>(),
+        insightsRepository: context.read<InsightsRepository>()
       );
       WidgetsBinding.instance.addPostFrameCallback((_) {
       vm.init();

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../data/model/diary_entry.dart';
 import '../../../data/repositories/diary_repository.dart';
+import '../../../routing/app_view.dart';
+import '../../core/ui/bottom_nav.dart';
 import '../view_models/detail_view_models.dart';
 
 import 'detail_content.dart';
@@ -56,6 +59,22 @@ class _DetailPageState extends State<DetailPage> {
     super.dispose();
   }
 
+  void _onBottomNavTap(AppView view) {
+    if (view == AppView.timeline) {
+      context.go('/timeline');
+      return;
+    }
+
+    if (view == AppView.capture) {
+      context.go('/capture');
+      return;
+    }
+
+    if (view == AppView.insights) {
+      context.go('/insights');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentVm = vm;
@@ -73,60 +92,51 @@ class _DetailPageState extends State<DetailPage> {
 
     return ChangeNotifierProvider.value(
       value: currentVm,
-      child: Builder(
-        builder: (context) {
-          return Scaffold(
-            backgroundColor: Colors.white,
-            body: SafeArea(
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 120),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          DetailHeader(onBack: widget.onBack),
-                          const SizedBox(height: 18),
-                          const DetailContent(),
-                          const Divider(height: 24),
-                          DetailOperate(
-                            onRegenerate: () async {
-                              final vm = context.read<DetailViewModel>();
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        body: SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      DetailHeader(onBack: widget.onBack),
+                      const SizedBox(height: 18),
+                      const DetailContent(),
+                      const Divider(height: 24),
+                      DetailOperate(
+                        onRegenerate: () async {
+                          final vm = context.read<DetailViewModel>();
 
-                              await vm.regenerateWithAI();
+                          await vm.regenerateWithAI();
 
-                              if (!mounted) return;
+                          if (!mounted) return;
 
-                              final err = vm.error;
-                              if (err != null && err.isNotEmpty) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text(err)),
-                                );
-                              }
-                            },
-                            onViewOriginal: () =>
-                                _showOriginalBottomSheet(context),
-                          ),
-                        ],
+                          final err = vm.error;
+                          if (err != null && err.isNotEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(err)),
+                            );
+                          }
+                        },
+                        onViewOriginal: () =>
+                            _showOriginalBottomSheet(context),
                       ),
-                    ),
+                      const SizedBox(height: 24),
+                    ],
                   ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 18,
-                    child: Center(
-                      child: DetailPlusFab(
-                        onTap: () {},
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-          );
-        },
+            ],
+          ),
+        ),
+        bottomNavigationBar: BottomNav(
+          currentView: AppView.timeline,
+          onTap: _onBottomNavTap,
+        ),
       ),
     );
   }

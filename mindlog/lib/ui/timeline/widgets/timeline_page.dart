@@ -49,7 +49,26 @@ class _TimelineBodyState extends State<_TimelineBody> {
               vm.clearSearch();
             },
             onSearchChanged: vm.updateSearchQuery,
-            onCalendarTap: () => _openDateRangePicker(context, vm),
+            onCalendarTap: () async {
+  await vm.fetchEntries();
+
+  final result = await showTimelineRangePickerSheet(
+    context,
+    initialRange: vm.selectedRange,
+    emojiByDate: vm.emojiByDate,
+  );
+
+  if (result == null) return;
+
+  if (result.cleared) {
+    vm.clearSelectedRange();
+    return;
+  }
+
+  if (result.range != null) {
+    vm.setSelectedRange(result.range!);
+  }
+},
             onClearCalendar: vm.clearSelectedRange,
             hasDateFilter: vm.selectedRange != null,
             onProfileTap: () => context.push("/profile"),

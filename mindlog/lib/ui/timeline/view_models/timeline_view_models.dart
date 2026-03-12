@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../data/model/diary_entry.dart';
 import '../../../data/model/diary_image.dart';
 import '../../../data/repositories/diary_repository.dart';
+import '../../core/models/mood.dart';
 
 class TimelineViewModel extends ChangeNotifier {
   final IDiaryRepository _repository;
@@ -36,6 +37,8 @@ class TimelineViewModel extends ChangeNotifier {
 
   DateTimeRange? get selectedRange => _selectedRange;
 
+  bool get hasSelectedRange => _selectedRange != null;
+
   List<DiaryEntry> get entries {
     final q = _searchQuery.trim().toLowerCase();
 
@@ -45,13 +48,61 @@ class TimelineViewModel extends ChangeNotifier {
           entry.content.toLowerCase().contains(q);
 
       final matchesRange =
-          _selectedRange == null || _isInRange(entry.createdAt, _selectedRange!);
+          _selectedRange == null || _isInRange(entry.entryDate, _selectedRange!);
 
       return matchesQuery && matchesRange;
     }).toList();
 
     filtered.sort((a, b) => b.entryDate.compareTo(a.entryDate));
     return filtered;
+  }
+
+  // ---------------------------
+  // Date helpers for picker UI
+  // ---------------------------
+  static DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  String dateKeyOf(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+
+  bool hasEntryOnDate(DateTime date) {
+    final key = dateKeyOf(dateOnly(date));
+    for (final e in _allEntries) {
+      if (dateKeyOf(dateOnly(e.entryDate)) == key) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Map<String, String> get emojiByDate {
+    final map = <String, String>{};
+
+    for (final e in _allEntries) {
+      final stored = e.emoji.trim();
+      if (stored.isEmpty) continue;
+
+      final emoji = MoodX.fromStoredValue(stored).emoji;
+      final key = dateKeyOf(dateOnly(e.entryDate));
+      map[key] = emoji;
+    }
+
+    return map;
+  }
+
+  DateTime? get earliestEntryDate {
+    if (_allEntries.isEmpty) return null;
+
+    DateTime earliest = dateOnly(_allEntries.first.entryDate);
+    for (final e in _allEntries) {
+      final d = dateOnly(e.entryDate);
+      if (d.isBefore(earliest)) {
+        earliest = d;
+      }
+    }
+    return earliest;
   }
 
   // ---------------------------
@@ -68,7 +119,13 @@ class TimelineViewModel extends ChangeNotifier {
   }
 
   void setSelectedRange(DateTimeRange range) {
-    _selectedRange = range;
+    final start = dateOnly(range.start);
+    final end = dateOnly(range.end);
+
+    _selectedRange = start.isAfter(end)
+        ? DateTimeRange(start: end, end: start)
+        : DateTimeRange(start: start, end: end);
+
     notifyListeners();
   }
 
@@ -87,11 +144,11 @@ class TimelineViewModel extends ChangeNotifier {
   }
 
   bool _isInRange(DateTime t, DateTimeRange range) {
-    final start = DateTime(range.start.year, range.start.month, range.start.day);
-    final endExclusive = DateTime(range.end.year, range.end.month, range.end.day)
-        .add(const Duration(days: 1));
+    final target = dateOnly(t);
+    final start = dateOnly(range.start);
+    final end = dateOnly(range.end);
 
-    return !t.isBefore(start) && t.isBefore(endExclusive);
+    return !target.isBefore(start) && !target.isAfter(end);
   }
 
   // ---------------------------
@@ -100,22 +157,19 @@ class TimelineViewModel extends ChangeNotifier {
   List<String> imageUrlsForDiary(String diaryId) =>
       _imageUrlsByDiaryId[diaryId] ?? const [];
 
-  bool isLoadingImagesForDiary(String diaryId) => _loadingDiaryIds.contains(diaryId);
+  bool isLoadingImagesForDiary(String diaryId) =>
+      _loadingDiaryIds.contains(diaryId);
 
   /// Like DetailViewModel.fetchImagesIfNeeded()
   /// - local_ entries skip
   /// - cache results per diaryId
   /// - signed URLs for private bucket
   Future<void> fetchImagesIfNeeded(DiaryEntry entry) async {
-    // local_xxx: not synced, no remote images
     if (entry.id.startsWith('local_')) return;
 
     final diaryId = entry.id;
 
-    // already have cache
     if (_imageUrlsByDiaryId.containsKey(diaryId)) return;
-
-    // prevent duplicate concurrent fetch
     if (_loadingDiaryIds.contains(diaryId)) return;
 
     _loadingDiaryIds.add(diaryId);
@@ -126,17 +180,16 @@ class TimelineViewModel extends ChangeNotifier {
 
       final storage = Supabase.instance.client.storage.from(_bucket);
 
-      // Only show up to 3 thumbs in timeline
       final selected = imgs.take(3).toList();
 
-      // Signed URLs (1 hour)
       final urls = await Future.wait(
-        selected.map((DiaryImage img) => storage.createSignedUrl(img.remotePath, 60 * 60)),
+        selected.map(
+          (DiaryImage img) => storage.createSignedUrl(img.remotePath, 60 * 60),
+        ),
       );
 
       _imageUrlsByDiaryId[diaryId] = urls;
     } catch (_) {
-      // if error, still set empty to avoid refetch loop
       _imageUrlsByDiaryId[diaryId] = const [];
     } finally {
       _loadingDiaryIds.remove(diaryId);
@@ -144,7 +197,6 @@ class TimelineViewModel extends ChangeNotifier {
     }
   }
 
-  /// Optional: refresh one entry's images (e.g., after syncing new images)
   Future<void> refreshImages(DiaryEntry entry) async {
     if (entry.id.startsWith('local_')) return;
     final diaryId = entry.id;

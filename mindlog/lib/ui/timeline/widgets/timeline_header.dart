@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 class TimelineHeader extends StatelessWidget {
@@ -351,306 +352,401 @@ Future<TimelineRangePickerResult?> showTimelineRangePickerSheet(
   return showModalBottomSheet<TimelineRangePickerResult?>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder: (ctx) {
+      final media = MediaQuery.of(ctx);
+      final screenWidth = media.size.width;
+      final screenHeight = media.size.height;
+
       const double bottomNavHeight = 96;
 
-      return SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            0,
-            16,
-            bottomNavHeight + MediaQuery.of(ctx).padding.bottom + 12,
-          ),
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(26),
-              boxShadow: const [
-                BoxShadow(
-                  blurRadius: 20,
-                  offset: Offset(0, 10),
-                  color: Color(0x22000000),
-                ),
-              ],
-            ),
-            child: StatefulBuilder(
-              builder: (context, setState) {
-                final first = DateTime(viewMonth.year, viewMonth.month, 1);
-                final daysInMonth =
-                    DateTime(viewMonth.year, viewMonth.month + 1, 0).day;
+      final bool isSmallPhone = screenWidth < 360 || screenHeight < 700;
+      final double horizontalMargin = screenWidth < 380 ? 12 : 16;
 
-                final firstWeekdaySunday0 = first.weekday % 7;
-                final allowNextMonth = canGoNextMonth(viewMonth);
+      final double bottomPadding =
+          bottomNavHeight + media.padding.bottom + (isSmallPhone ? 8 : 12);
 
-                Widget buildDayCell(DateTime day) {
-                  final disabled = isFuture(day);
-                  final selected = isSelected(day);
-                  final edge = isRangeEdge(day);
-                  final emoji = emojiByDate[keyOf(day)];
+      final double maxSheetHeight = math.min(
+        screenHeight * 0.82,
+        screenHeight - bottomPadding - 12,
+      );
 
-                  final bg = edge
-                      ? const Color(0xFF155DFC)
-                      : selected
-                          ? const Color(0xFF155DFC).withOpacity(0.12)
-                          : Colors.white;
+      // 控制整张白色弹窗整体下移
+      final double sheetDownOffset = isSmallPhone ? 16 : 20;
 
-                  final border = edge
-                      ? const Color(0xFF155DFC)
-                      : selected
-                          ? const Color(0xFF155DFC).withOpacity(0.35)
-                          : Colors.transparent;
-
-                  final textColor = disabled
-                      ? const Color(0xFFE2E8F0)
-                      : edge
-                          ? Colors.white
-                          : const Color(0xFF0F172A);
-
-                  return Opacity(
-                    opacity: disabled ? 0.45 : 1,
-                    child: InkWell(
-                      onTap: disabled
-                          ? null
-                          : () {
-                              setState(() {
-                                selectDay(day);
-                              });
-                            },
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: bg,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: border),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              '${day.day}',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w900,
-                                fontSize: 16,
-                                color: textColor,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            SizedBox(
-                              height: 16,
-                              child: emoji == null || emoji.isEmpty
-                                  ? const SizedBox.shrink()
-                                  : Text(
-                                      emoji,
-                                      style: const TextStyle(fontSize: 12),
-                                    ),
-                            ),
-                          ],
-                        ),
-                      ),
+      return Padding(
+        padding: EdgeInsets.fromLTRB(
+          horizontalMargin,
+          0,
+          horizontalMargin,
+          bottomPadding,
+        ),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: Transform.translate(
+            offset: Offset(0, sheetDownOffset),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: 560,
+                maxHeight: maxSheetHeight,
+              ),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(26),
+                  boxShadow: const [
+                    BoxShadow(
+                      blurRadius: 20,
+                      offset: Offset(0, 10),
+                      color: Color(0x22000000),
                     ),
-                  );
-                }
+                  ],
+                ),
+                child: StatefulBuilder(
+                  builder: (context, setState) {
+                    final first = DateTime(viewMonth.year, viewMonth.month, 1);
+                    final daysInMonth =
+                        DateTime(viewMonth.year, viewMonth.month + 1, 0).day;
 
-                final cells = <Widget>[];
+                    final firstWeekdaySunday0 = first.weekday % 7;
+                    final allowNextMonth = canGoNextMonth(viewMonth);
 
-                for (int i = 0; i < firstWeekdaySunday0; i++) {
-                  cells.add(const SizedBox.shrink());
-                }
+                    return LayoutBuilder(
+                      builder: (context, constraints) {
+                        final double sheetWidth = constraints.maxWidth;
+                        final double sheetHeight = constraints.maxHeight;
 
-                for (int d = 1; d <= daysInMonth; d++) {
-                  final day = DateTime(viewMonth.year, viewMonth.month, d);
-                  cells.add(buildDayCell(day));
-                }
+                        final double contentPadding =
+                            sheetWidth < 360 ? 14 : 18;
+                        final double gridSpacing = sheetWidth < 360 ? 6 : 10;
+                        final double titleFontSize =
+                            sheetWidth < 360 ? 20 : 22;
+                        final double monthFontSize =
+                            sheetWidth < 360 ? 16 : 18;
+                        final double dayFontSize = sheetWidth < 360 ? 14 : 16;
+                        final double emojiFontSize =
+                            sheetWidth < 360 ? 11 : 12;
 
-                final canSubmit = tempStart != null;
+                        final double innerWidth =
+                            sheetWidth - (contentPadding * 2);
+                        final double cellWidth =
+                            (innerWidth - gridSpacing * 6) / 7;
 
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Select Date',
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xFF0F172A),
-                              ),
-                            ),
+                        final double dayCellHeight = math.max(
+                          44,
+                          math.min(
+                            sheetHeight < 620 ? 52 : 60,
+                            cellWidth * 1.08,
                           ),
-                          Material(
-                            color: const Color(0xFFF1F5F9),
-                            shape: const CircleBorder(),
+                        );
+
+                        Widget buildDayCell(DateTime day) {
+                          final disabled = isFuture(day);
+                          final selected = isSelected(day);
+                          final edge = isRangeEdge(day);
+                          final emoji = emojiByDate[keyOf(day)];
+
+                          final bg = edge
+                              ? const Color(0xFF155DFC)
+                              : selected
+                                  ? const Color(0xFF155DFC).withOpacity(0.12)
+                                  : Colors.white;
+
+                          final border = edge
+                              ? const Color(0xFF155DFC)
+                              : selected
+                                  ? const Color(0xFF155DFC).withOpacity(0.35)
+                                  : Colors.transparent;
+
+                          final textColor = disabled
+                              ? const Color(0xFFE2E8F0)
+                              : edge
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A);
+
+                          return Opacity(
+                            opacity: disabled ? 0.45 : 1,
                             child: InkWell(
-                              customBorder: const CircleBorder(),
-                              onTap: () => Navigator.of(ctx).pop(null),
-                              child: const Padding(
-                                padding: EdgeInsets.all(10),
-                                child: Icon(
-                                  Icons.close,
-                                  color: Color(0xFF94A3B8),
+                              onTap: disabled
+                                  ? null
+                                  : () {
+                                      setState(() {
+                                        selectDay(day);
+                                      });
+                                    },
+                              borderRadius: BorderRadius.circular(16),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: bg,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(color: border),
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      '${day.day}',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: dayFontSize,
+                                        color: textColor,
+                                      ),
+                                    ),
+                                    SizedBox(height: sheetWidth < 360 ? 1 : 2),
+                                    SizedBox(
+                                      height: 16,
+                                      child: emoji == null || emoji.isEmpty
+                                          ? const SizedBox.shrink()
+                                          : Text(
+                                              emoji,
+                                              style: TextStyle(
+                                                fontSize: emojiFontSize,
+                                              ),
+                                            ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Row(
-                          children: [
-                            _MonthArrow(
-                              icon: Icons.chevron_left,
-                              onTap: () {
-                                setState(() {
-                                  viewMonth = DateTime(
-                                    viewMonth.year,
-                                    viewMonth.month - 1,
-                                    1,
-                                  );
-                                });
-                              },
+                          );
+                        }
+
+                        final cells = <Widget>[];
+
+                        for (int i = 0; i < firstWeekdaySunday0; i++) {
+                          cells.add(const SizedBox.shrink());
+                        }
+
+                        for (int d = 1; d <= daysInMonth; d++) {
+                          final day =
+                              DateTime(viewMonth.year, viewMonth.month, d);
+                          cells.add(
+                            SizedBox(
+                              height: dayCellHeight,
+                              child: buildDayCell(day),
                             ),
-                            Expanded(
-                              child: Center(
-                                child: Text(
-                                  '${months[viewMonth.month - 1]} ${viewMonth.year}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 18,
-                                    color: Color(0xFF0F172A),
+                          );
+                        }
+
+                        final canSubmit = tempStart != null;
+
+                        return SingleChildScrollView(
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              contentPadding,
+                              contentPadding,
+                              contentPadding,
+                              contentPadding,
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'Select Date',
+                                        style: TextStyle(
+                                          fontSize: titleFontSize,
+                                          fontWeight: FontWeight.w900,
+                                          color: const Color(0xFF0F172A),
+                                        ),
+                                      ),
+                                    ),
+                                    Material(
+                                      color: const Color(0xFFF1F5F9),
+                                      shape: const CircleBorder(),
+                                      child: InkWell(
+                                        customBorder: const CircleBorder(),
+                                        onTap: () => Navigator.of(ctx).pop(null),
+                                        child: Padding(
+                                          padding: EdgeInsets.all(
+                                            sheetWidth < 360 ? 8 : 10,
+                                          ),
+                                          child: const Icon(
+                                            Icons.close,
+                                            color: Color(0xFF94A3B8),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                SizedBox(height: sheetWidth < 360 ? 12 : 16),
+                                Container(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: sheetWidth < 360 ? 10 : 12,
+                                    vertical: sheetWidth < 360 ? 10 : 12,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF8FAFC),
+                                    borderRadius: BorderRadius.circular(18),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      _MonthArrow(
+                                        icon: Icons.chevron_left,
+                                        compact: sheetWidth < 360,
+                                        onTap: () {
+                                          setState(() {
+                                            viewMonth = DateTime(
+                                              viewMonth.year,
+                                              viewMonth.month - 1,
+                                              1,
+                                            );
+                                          });
+                                        },
+                                      ),
+                                      Expanded(
+                                        child: Center(
+                                          child: Text(
+                                            '${months[viewMonth.month - 1]} ${viewMonth.year}',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w900,
+                                              fontSize: monthFontSize,
+                                              color: const Color(0xFF0F172A),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      _MonthArrow(
+                                        icon: Icons.chevron_right,
+                                        enabled: allowNextMonth,
+                                        compact: sheetWidth < 360,
+                                        onTap: () {
+                                          if (!allowNextMonth) return;
+                                          setState(() {
+                                            viewMonth = DateTime(
+                                              viewMonth.year,
+                                              viewMonth.month + 1,
+                                              1,
+                                            );
+                                          });
+                                        },
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ),
-                            ),
-                            _MonthArrow(
-                              icon: Icons.chevron_right,
-                              enabled: allowNextMonth,
-                              onTap: () {
-                                if (!allowNextMonth) return;
-                                setState(() {
-                                  viewMonth = DateTime(
-                                    viewMonth.year,
-                                    viewMonth.month + 1,
-                                    1,
-                                  );
-                                });
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 6),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            _Weekday('SU'),
-                            _Weekday('MO'),
-                            _Weekday('TU'),
-                            _Weekday('WE'),
-                            _Weekday('TH'),
-                            _Weekday('FR'),
-                            _Weekday('SA'),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      GridView.count(
-                        crossAxisCount: 7,
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        mainAxisSpacing: 10,
-                        crossAxisSpacing: 10,
-                        childAspectRatio: 0.86,
-                        children: cells,
-                      ),
-                      const SizedBox(height: 20),
-                      SizedBox(
-                        width: double.infinity,
-                        child: TextButton(
-                          onPressed: () {
-                            setState(() {
-                              tempStart = null;
-                              tempEnd = null;
-                            });
-                          },
-                          style: TextButton.styleFrom(
-                            backgroundColor: const Color(0xFFEFF4FB),
-                            foregroundColor: const Color(0xFF2563FF),
-                            padding: const EdgeInsets.symmetric(vertical: 18),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(22),
-                            ),
-                          ),
-                          child: const Text(
-                            'Clear Selection',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 16,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: !canSubmit
-                              ? null
-                              : () {
-                                  final start = tempStart!;
-                                  final end = tempEnd ?? tempStart!;
-                                  final range = start.isAfter(end)
-                                      ? DateTimeRange(start: end, end: start)
-                                      : DateTimeRange(start: start, end: end);
+                                SizedBox(height: sheetWidth < 360 ? 12 : 16),
+                                const Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(child: _Weekday('SU')),
+                                    Expanded(child: _Weekday('MO')),
+                                    Expanded(child: _Weekday('TU')),
+                                    Expanded(child: _Weekday('WE')),
+                                    Expanded(child: _Weekday('TH')),
+                                    Expanded(child: _Weekday('FR')),
+                                    Expanded(child: _Weekday('SA')),
+                                  ],
+                                ),
+                                SizedBox(height: sheetWidth < 360 ? 10 : 14),
+                                GridView.builder(
+                                  itemCount: cells.length,
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  gridDelegate:
+                                      SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: 7,
+                                    mainAxisSpacing: gridSpacing,
+                                    crossAxisSpacing: gridSpacing,
+                                    mainAxisExtent: dayCellHeight,
+                                  ),
+                                  itemBuilder: (_, index) => cells[index],
+                                ),
+                                SizedBox(height: sheetWidth < 360 ? 16 : 20),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: TextButton(
+                                    onPressed: () {
+                                      setState(() {
+                                        tempStart = null;
+                                        tempEnd = null;
+                                      });
+                                    },
+                                    style: TextButton.styleFrom(
+                                      backgroundColor: const Color(0xFFEFF4FB),
+                                      foregroundColor: const Color(0xFF2563FF),
+                                      padding: EdgeInsets.symmetric(
+                                        vertical: sheetWidth < 360 ? 15 : 18,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(22),
+                                      ),
+                                    ),
+                                    child: const Text(
+                                      'Clear Selection',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 16,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(height: sheetWidth < 360 ? 8 : 10),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: ElevatedButton(
+                                    onPressed: !canSubmit
+                                        ? null
+                                        : () {
+                                            final start = tempStart!;
+                                            final end = tempEnd ?? tempStart!;
+                                            final range = start.isAfter(end)
+                                                ? DateTimeRange(
+                                                    start: end,
+                                                    end: start,
+                                                  )
+                                                : DateTimeRange(
+                                                    start: start,
+                                                    end: end,
+                                                  );
 
-                                  Navigator.of(ctx).pop(
-                                    TimelineRangePickerResult(range: range),
-                                  );
-                                },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF0B1220),
-                            foregroundColor: Colors.white,
-                            disabledBackgroundColor: const Color(0xFFE2E8F0),
-                            disabledForegroundColor: const Color(0xFF94A3B8),
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(28),
+                                            Navigator.of(ctx).pop(
+                                              TimelineRangePickerResult(
+                                                range: range,
+                                              ),
+                                            );
+                                          },
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF0B1220),
+                                      foregroundColor: Colors.white,
+                                      disabledBackgroundColor:
+                                          const Color(0xFFE2E8F0),
+                                      disabledForegroundColor:
+                                          const Color(0xFF94A3B8),
+                                      elevation: 0,
+                                      padding: EdgeInsets.symmetric(
+                                        vertical: sheetWidth < 360 ? 15 : 16,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(28),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      tempStart == null
+                                          ? 'Select Start Date'
+                                          : tempEnd == null
+                                              ? 'Confirm Start Date'
+                                              : 'Done',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 16,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          child: Text(
-                            tempStart == null
-                                ? 'Select Start Date'
-                                : tempEnd == null
-                                    ? 'Confirm Start Date'
-                                    : 'Done',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 16,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
             ),
           ),
         ),
@@ -665,16 +761,16 @@ class _Weekday extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 28,
-      child: Center(
-        child: Text(
-          text,
-          style: const TextStyle(
-            fontWeight: FontWeight.w800,
-            color: Color(0xFF94A3B8),
-            fontSize: 13,
-          ),
+    final width = MediaQuery.of(context).size.width;
+    final fontSize = width < 360 ? 11.0 : 13.0;
+
+    return Center(
+      child: Text(
+        text,
+        style: TextStyle(
+          fontWeight: FontWeight.w800,
+          color: const Color(0xFF94A3B8),
+          fontSize: fontSize,
         ),
       ),
     );
@@ -685,11 +781,13 @@ class _MonthArrow extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
   final bool enabled;
+  final bool compact;
 
   const _MonthArrow({
     required this.icon,
     required this.onTap,
     this.enabled = true,
+    this.compact = false,
   });
 
   @override
@@ -703,8 +801,12 @@ class _MonthArrow extends StatelessWidget {
           customBorder: const CircleBorder(),
           onTap: enabled ? onTap : null,
           child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Icon(icon, color: const Color(0xFF0F172A)),
+            padding: EdgeInsets.all(compact ? 8 : 10),
+            child: Icon(
+              icon,
+              color: const Color(0xFF0F172A),
+              size: compact ? 20 : 24,
+            ),
           ),
         ),
       ),

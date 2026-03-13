@@ -50,6 +50,23 @@ class _CaptureReflectionState extends State<CaptureReflection> {
     });
   }
 
+  double _adaptiveTopGap(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final h = media.size.height;
+
+    if (h < 700) return 0;
+    if (h < 780) return 2;
+    if (h < 880) return 4;
+    return 6;
+  }
+
+  double _adaptiveBottomPadding(BuildContext context) {
+    final h = MediaQuery.of(context).size.height;
+    if (h < 700) return 150;
+    if (h < 780) return 165;
+    return 180;
+  }
+
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<CaptureViewModel>();
@@ -61,13 +78,17 @@ class _CaptureReflectionState extends State<CaptureReflection> {
     final hasPhotos = vm.images.isNotEmpty;
     final selectedDate = vm.selectedDate;
 
+    final topGap = _adaptiveTopGap(context);
+    final bottomPad = _adaptiveBottomPadding(context);
+
     return SafeArea(
       child: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.only(bottom: 0),
+        padding: EdgeInsets.only(bottom: bottomPad),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            SizedBox(height: topGap),
             _DateChip(
               date: selectedDate,
               onTap: () async {
@@ -194,6 +215,9 @@ class _DateChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.of(context).size.width;
+    final bool compact = width < 360;
+
     return Material(
       color: const Color(0xFFF8FAFC),
       borderRadius: BorderRadius.circular(18),
@@ -201,27 +225,32 @@ class _DateChip extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(18),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 12 : 14,
+            vertical: compact ? 9 : 10,
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.calendar_today_outlined,
-                size: 18,
-                color: Color(0xFF94A3B8),
+                size: compact ? 17 : 18,
+                color: const Color(0xFF94A3B8),
               ),
-              const SizedBox(width: 10),
+              SizedBox(width: compact ? 8 : 10),
               Text(
                 _format(date),
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF0F172A),
+                  color: const Color(0xFF0F172A),
+                  fontSize: compact ? 13.5 : 14,
                 ),
               ),
-              const SizedBox(width: 8),
-              const Icon(
+              SizedBox(width: compact ? 6 : 8),
+              Icon(
                 Icons.chevron_right_rounded,
-                color: Color(0xFFCBD5E1),
+                color: const Color(0xFFCBD5E1),
+                size: compact ? 20 : 22,
               ),
             ],
           ),

@@ -34,7 +34,6 @@ class EmotionPoint {
 
 class InsightSnapshot {
   final String id;
-  final String? period; // last_7_days
   final DateTime? startDate;
   final DateTime? endDate;
 
@@ -52,8 +51,6 @@ class InsightSnapshot {
   final List<String> aiSuggestions; // AI may generate 1-3 suggestions
 
   // 7-day highlight / best period card
-  final DateTime? bestPeriodStartDate;
-  final DateTime? bestPeriodEndDate;
   final String? bestPeriodSummary;
 
   final DateTime createdAt;
@@ -61,7 +58,6 @@ class InsightSnapshot {
   const InsightSnapshot({
     required this.id,
     required this.createdAt,
-    this.period,
     this.startDate,
     this.endDate,
     this.totalEntries,
@@ -71,8 +67,6 @@ class InsightSnapshot {
     this.overallMoodText,
     this.keyInsights = const [],
     this.aiSuggestions = const [],
-    this.bestPeriodStartDate,
-    this.bestPeriodEndDate,
     this.bestPeriodSummary,
   });
 
@@ -98,7 +92,6 @@ class InsightSnapshot {
   factory InsightSnapshot.fromJson(Map<String, dynamic> json) {
     return InsightSnapshot(
       id: json['id'] as String,
-      period: json['period'] as String?,
       startDate: _parseDate(json['start_date']),
       endDate: _parseDate(json['end_date']),
       totalEntries: json['total_entries'] as int?,
@@ -108,17 +101,8 @@ class InsightSnapshot {
       overallMoodText: json['overall_mood_text'] as String?,
       keyInsights: _parseStringList(json['key_insights']),
       aiSuggestions: _parseStringList(json['ai_suggestions']),
-      bestPeriodStartDate: _parseDate(json['best_period_start_date']),
-      bestPeriodEndDate: _parseDate(json['best_period_end_date']),
       bestPeriodSummary: json['best_period_summary'] as String?,
       createdAt: _parseDate(json['created_at']) ?? DateTime.now(),
     );
   }
-
-  bool get isLast7Days => period == 'last_7_days';
-
-  bool get hasBestPeriodCard =>
-      bestPeriodStartDate != null &&
-      bestPeriodEndDate != null &&
-      (bestPeriodSummary?.trim().isNotEmpty ?? false);
 }

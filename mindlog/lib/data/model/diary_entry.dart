@@ -131,7 +131,7 @@ class DiaryEntry {
       origin: (json['origin'] as String?) ?? 'offline',
       status: (json['status'] as String?) ?? 'raw_draft',
       content: (json['content'] as String?) ?? '',
-      emoji: (json['emoji'] as String?) ?? '🙂',
+      emoji: (json['emoji'] as String?) ?? 'happy',
       tags: _parseTags(json['tags']),
       title: json['title'] as String?,
       generatedBody: json['generated_body'] as String?,

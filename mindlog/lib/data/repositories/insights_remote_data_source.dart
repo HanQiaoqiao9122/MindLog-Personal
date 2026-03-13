@@ -7,7 +7,6 @@ class InsightsRemoteDataSource {
 
   static const String _selectColumns = '''
     id,
-    period,
     start_date,
     end_date,
     total_entries,
@@ -17,8 +16,6 @@ class InsightsRemoteDataSource {
     overall_mood_text,
     key_insights,
     ai_suggestions,
-    best_period_start_date,
-    best_period_end_date,
     best_period_summary,
     created_at
   ''';
@@ -29,6 +26,25 @@ class InsightsRemoteDataSource {
     return uid;
   }
 
+  // 获取最近七天是否有日记
+  Future<bool> checkIfDiaryExistsInLast7Days(
+    DateTime startDate,
+    DateTime endDate,
+  ) async {
+    final uid = _requireUserId();
+
+    final res = await _client
+        .from('insights')
+        .select('id')
+        .eq('user_id', uid)
+        .gte('start_date', startDate.toIso8601String().split('T').first)
+        .lte('end_date', endDate.toIso8601String().split('T').first)
+        .maybeSingle();
+
+    return res != null; // 如果返回的记录不为空，说明有日记
+  }
+
+  // 获取最新的周报
   Future<InsightSnapshot?> fetchLatestLast7Days() async {
     final uid = _requireUserId();
 
@@ -36,7 +52,6 @@ class InsightsRemoteDataSource {
         .from('insights')
         .select(_selectColumns)
         .eq('user_id', uid)
-        .eq('period', 'last_7_days')
         .order('end_date', ascending: false)
         .order('created_at', ascending: false)
         .limit(1)
@@ -44,5 +59,34 @@ class InsightsRemoteDataSource {
 
     if (res == null) return null;
     return InsightSnapshot.fromJson(Map<String, dynamic>.from(res));
+  }
+
+  // 请求生成 weekly insight
+  Future<void> generateWeeklyInsight(
+    DateTime startDate,
+    DateTime endDate,
+  ) async {
+    // 使用 _client 而不是 supabase
+    final res = await _client.functions.invoke(
+      'weekly_reflection',
+      body: {'name': 'Functions'},
+    );
+    final data = res.data;
+
+    if (data != null) {
+      // 不需要再调用 execute()，直接 await upsert 即可
+      await _client.from('insights').upsert({
+        'user_id': _requireUserId(),
+        'start_date': startDate.toIso8601String(),
+        'end_date': endDate.toIso8601String(),
+        'last_7_days_emotions': data['last_7_days_emotions'],
+        'overall_mood_word': data['overall_mood_word'],
+        'overall_mood_text': data['overall_mood_text'],
+        'key_insights': data['key_insights'],
+        'ai_suggestions': data['ai_suggestions'],
+        'best_period_summary': data['best_period_summary'],
+        'created_at': DateTime.now().toIso8601String(),
+      }); // upsert 自身就会执行插入或更新
+    }
   }
 }

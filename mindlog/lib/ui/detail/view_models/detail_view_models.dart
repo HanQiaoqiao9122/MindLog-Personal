@@ -131,6 +131,8 @@ class DetailViewModel extends ChangeNotifier {
   int get remainingRegenerations {
     const max = 3;
     final left = max - _entry.aiCount;
+    final content = _entry.content;
+    debugPrint("=============={$content}=================");
     return left < 0 ? 0 : left;
   }
 

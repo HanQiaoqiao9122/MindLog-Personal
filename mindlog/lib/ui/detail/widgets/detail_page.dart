@@ -109,21 +109,20 @@ class _DetailPageState extends State<DetailPage> {
                       const Divider(height: 24),
                       DetailOperate(
                         onRegenerate: () async {
-                          final vm = context.read<DetailViewModel>();
-
-                          await vm.regenerateWithAI();
+                          await currentVm.regenerateWithAI();
 
                           if (!mounted) return;
 
-                          final err = vm.error;
+                          final err = currentVm.error;
                           if (err != null && err.isNotEmpty) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(content: Text(err)),
                             );
                           }
                         },
-                        onViewOriginal: () =>
-                            _showOriginalBottomSheet(context),
+                        onViewOriginal: () {
+                          _showOriginalBottomSheet(context, currentVm);
+                        },
                       ),
                       const SizedBox(height: 24),
                     ],
@@ -141,17 +140,18 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
-  void _showOriginalBottomSheet(BuildContext context) {
-    final vm = context.read<DetailViewModel>();
-
+  void _showOriginalBottomSheet(
+    BuildContext context,
+    DetailViewModel vm,
+  ) {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
       isScrollControlled: true,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) {
+      builder: (sheetContext) {
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
@@ -168,7 +168,9 @@ class _DetailPageState extends State<DetailPage> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  vm.originalInput,
+                  vm.originalInput.trim().isEmpty
+                      ? 'No original input available.'
+                      : vm.originalInput,
                   style: const TextStyle(
                     fontSize: 15,
                     height: 1.45,
@@ -179,7 +181,7 @@ class _DetailPageState extends State<DetailPage> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: () => Navigator.of(sheetContext).pop(),
                     child: const Text('Close'),
                   ),
                 ),

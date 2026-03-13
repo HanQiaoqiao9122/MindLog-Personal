@@ -11,6 +11,7 @@ class CaptureMood extends StatelessWidget {
     final vm = context.watch<CaptureViewModel>();
 
     final moods = MoodX.all; 
+  
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 92, 24, 24),
@@ -38,9 +39,9 @@ class CaptureMood extends StatelessWidget {
           Expanded(
             child: GridView.count(
               crossAxisCount: 4,
-              mainAxisSpacing: 18,
-              crossAxisSpacing: 18,
-              childAspectRatio: 0.85,
+              mainAxisSpacing: 5,
+              crossAxisSpacing: 5,
+              childAspectRatio: 0.8,
               children: moods.map((m) {
                 final label = m.key.toUpperCase(); 
                 final emoji = m.emoji;
@@ -99,11 +100,11 @@ class _MoodTile extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(emoji, style: const TextStyle(fontSize: 30)),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 10,
                   fontWeight: FontWeight.w900,
                   letterSpacing: 1.0,
                   color: selected

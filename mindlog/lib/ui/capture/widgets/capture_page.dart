@@ -32,6 +32,7 @@ class CapturePage extends StatelessWidget {
               child: Stack(
                 children: [
                   Positioned.fill(
+                    top: 60,
                     child: AnimatedSwitcher(
                       duration: const Duration(milliseconds: 220),
                       switchInCurve: Curves.easeOut,

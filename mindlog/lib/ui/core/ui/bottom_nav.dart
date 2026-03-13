@@ -15,7 +15,7 @@ class BottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-  height: 96, 
+  height: 80, 
   child: Stack(
     clipBehavior: Clip.none,
     alignment: Alignment.bottomCenter,

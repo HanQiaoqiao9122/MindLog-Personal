@@ -14,6 +14,7 @@ class InsightsWeeklyInsights extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<InsightsViewModel>();
+    final items = vm.insightItems;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -28,7 +29,7 @@ class InsightsWeeklyInsights extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
-        ...vm.insightItems.map(
+        ...items.map(
           (item) => Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: Container(

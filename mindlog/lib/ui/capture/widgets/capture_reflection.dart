@@ -64,7 +64,7 @@ class _CaptureReflectionState extends State<CaptureReflection> {
     return SafeArea(
       child: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.only(bottom: 0),
+        padding: const EdgeInsets.only(bottom: 180),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

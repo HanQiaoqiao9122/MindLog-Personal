@@ -50,6 +50,23 @@ class _CaptureReflectionState extends State<CaptureReflection> {
     });
   }
 
+  double _adaptiveTopGap(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final h = media.size.height;
+
+    if (h < 700) return 0;
+    if (h < 780) return 2;
+    if (h < 880) return 4;
+    return 6;
+  }
+
+  double _adaptiveBottomPadding(BuildContext context) {
+    final h = MediaQuery.of(context).size.height;
+    if (h < 700) return 150;
+    if (h < 780) return 165;
+    return 180;
+  }
+
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<CaptureViewModel>();
@@ -61,18 +78,28 @@ class _CaptureReflectionState extends State<CaptureReflection> {
     final hasPhotos = vm.images.isNotEmpty;
     final selectedDate = vm.selectedDate;
 
+    final topGap = _adaptiveTopGap(context);
+    final bottomPad = _adaptiveBottomPadding(context);
+
     return SafeArea(
       child: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: EdgeInsets.only(bottom: bottomPad),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            SizedBox(height: topGap),
             _DateChip(
               date: selectedDate,
               onTap: () async {
                 await vm.ensureEntriesLoaded();
-                debugPrint('before open picker, vm.selectedDate = ${vm.selectedDate}');
-                debugPrint('before open picker, existingEntryDays = ${vm.existingEntryDays}');
+                debugPrint(
+                  'before open picker, vm.selectedDate = ${vm.selectedDate}',
+                );
+                debugPrint(
+                  'before open picker, existingEntryDays = ${vm.existingEntryDays}',
+                );
+
                 final picked = await _showDatePickerSheet(
                   context,
                   initialDate: selectedDate,
@@ -85,7 +112,6 @@ class _CaptureReflectionState extends State<CaptureReflection> {
               },
             ),
             const SizedBox(height: 16),
-
             TextField(
               controller: vm.reflectionController,
               maxLines: null,
@@ -109,9 +135,7 @@ class _CaptureReflectionState extends State<CaptureReflection> {
                 color: Color(0xFF0F172A),
               ),
             ),
-
             const SizedBox(height: 16),
-
             if (!hasPhotos) ...[
               _RowTile(
                 icon: Icons.image_outlined,
@@ -125,10 +149,8 @@ class _CaptureReflectionState extends State<CaptureReflection> {
                 onRemove: vm.removeImageAt,
               ),
             ],
-
             const SizedBox(height: 10),
             const Divider(height: 28, color: Color(0xFFF1F5F9)),
-
             _RowTile(
               icon: Icons.tag_outlined,
               title: 'Topic Tags',
@@ -193,6 +215,9 @@ class _DateChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.of(context).size.width;
+    final bool compact = width < 360;
+
     return Material(
       color: const Color(0xFFF8FAFC),
       borderRadius: BorderRadius.circular(18),
@@ -200,27 +225,32 @@ class _DateChip extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(18),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 12 : 14,
+            vertical: compact ? 9 : 10,
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.calendar_today_outlined,
-                size: 18,
-                color: Color(0xFF94A3B8),
+                size: compact ? 17 : 18,
+                color: const Color(0xFF94A3B8),
               ),
-              const SizedBox(width: 10),
+              SizedBox(width: compact ? 8 : 10),
               Text(
                 _format(date),
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF0F172A),
+                  color: const Color(0xFF0F172A),
+                  fontSize: compact ? 13.5 : 14,
                 ),
               ),
-              const SizedBox(width: 8),
-              const Icon(
+              SizedBox(width: compact ? 6 : 8),
+              Icon(
                 Icons.chevron_right_rounded,
-                color: Color(0xFFCBD5E1),
+                color: const Color(0xFFCBD5E1),
+                size: compact ? 20 : 22,
               ),
             ],
           ),
@@ -233,7 +263,7 @@ class _DateChip extends StatelessWidget {
 Future<DateTime?> _showDatePickerSheet(
   BuildContext context, {
   required DateTime initialDate,
-  required Set<String> disabledDays, // yyyy-mm-dd
+  required Set<String> disabledDays,
 }) {
   DateTime temp = DateTime(initialDate.year, initialDate.month, initialDate.day);
   DateTime viewMonth = DateTime(initialDate.year, initialDate.month, 1);
@@ -410,7 +440,6 @@ Future<DateTime?> _showDatePickerSheet(
                         ],
                       ),
                       const SizedBox(height: 16),
-
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
@@ -463,9 +492,7 @@ Future<DateTime?> _showDatePickerSheet(
                           ],
                         ),
                       ),
-
                       const SizedBox(height: 16),
-
                       const Padding(
                         padding: EdgeInsets.symmetric(horizontal: 6),
                         child: Row(
@@ -481,9 +508,7 @@ Future<DateTime?> _showDatePickerSheet(
                           ],
                         ),
                       ),
-
                       const SizedBox(height: 10),
-
                       GridView.count(
                         crossAxisCount: 7,
                         shrinkWrap: true,
@@ -493,9 +518,7 @@ Future<DateTime?> _showDatePickerSheet(
                         childAspectRatio: 1.1,
                         children: cells,
                       ),
-
                       const SizedBox(height: 18),
-
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton(

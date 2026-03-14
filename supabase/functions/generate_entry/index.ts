@@ -17,7 +17,7 @@ const pickRecord = (p: DbWebhookPayload) => p.record ?? p.data?.record ?? p.data
 const pickEventType = (p: DbWebhookPayload) => (p.type ?? p.eventType ?? p.data?.type ?? "").toUpperCase();
 
 serve(async (req) => {
-  // 1. Security check: Validate Webhook Secret
+  // 1. 安全检查：验证 Webhook Secret
   const webhookSecret = Deno.env.get("WEBHOOK_SECRET");
   const requestSecret = req.headers.get("x-webhook-secret") || 
                         req.headers.get("Authorization")?.replace("Bearer ", "");
@@ -41,7 +41,7 @@ serve(async (req) => {
   const schema = payload.schema ?? payload.data?.schema ?? "";
   const record = pickRecord(payload);
 
-  // 2. Strict filtering for table and event
+  // 2. 严格的表和事件过滤
   if (schema !== "public" || table !== "diaries") {
     return json({ ok: true, skipped: true, reason: "Target restricted to public.diaries" });
   }
@@ -56,37 +56,34 @@ serve(async (req) => {
   const entryDate = record?.entry_date;
   const userId = record?.user_id;
 
+  // --- 【新增：前置调试日志与严格拦截】 ---
+  console.log(`[Webhook Triggered] diaryId: ${diaryId}, userId: ${userId}, status: ${currentStatus}`);
+
   if (!diaryId || !entryDate || !userId) {
-    return json({ error: "Missing required record identifiers" }, 400);
+    console.error(`[Fatal Error] Missing identifiers: diaryId=${diaryId}, entryDate=${entryDate}, userId=${userId}`);
+    return json({ error: "Missing required record identifiers", detail: { diaryId, userId, entryDate } }, 400);
   }
 
-  // 3. Status filter: only process initial drafts or regeneration requests
+  // 3. 状态过滤：仅处理初次草稿或请求重新生成的状态
   if (currentStatus !== 'raw_draft' && currentStatus !== 'need_regenerate') {
     return json({ ok: true, skipped: true, reason: "Processing not required" });
   }
 
-  // 4. Validate raw input content
+  // 4. 原始输入内容校验
   if (!rawContent || typeof rawContent !== "string" || !rawContent.trim()) {
     return json({ ok: true, skipped: true, reason: "No content available" });
   }
 
-  // 5. Check for required environment variables
   const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
-  const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
-  const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-
-  if (!OPENAI_API_KEY || !SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
-    console.error("One or more environment variables are missing (OPENAI_API_KEY, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)");
-    return json({ error: "Service configuration is incomplete" }, 500);
-  }
+  if (!OPENAI_API_KEY) return json({ error: "AI service configuration missing" }, 500);
 
   const supabase = createClient(
-    SUPABASE_URL,
-    SUPABASE_SERVICE_ROLE_KEY
+    Deno.env.get("SUPABASE_URL")!, 
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
   );
 
   try {
-    // 6. Fetch user's AI preferences
+    // 5. 获取用户 AI 偏好设置
     const { data: prefs } = await supabase
       .from('user_preferences')
       .select('*')
@@ -104,7 +101,7 @@ serve(async (req) => {
       `;
     }
 
-    // 7. Handle regeneration: fetch the last failed snapshot for context
+    // 6. 处理重新生成：抓取最近一次失败的快照以供参考
     let iterationPrompt = "";
     if (currentStatus === 'need_regenerate') {
       const { data: lastGen } = await supabase
@@ -120,7 +117,7 @@ serve(async (req) => {
       }
     }
 
-    // 8. Call OpenAI API
+    // 7. 调用 OpenAI API
     const aiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -149,15 +146,15 @@ serve(async (req) => {
     const rawAiContent = aiResult?.choices?.[0]?.message?.content;
     const structuredData = JSON.parse(rawAiContent);
 
-    // 9. Final step: call the database RPC to complete the process
-    // This RPC handles updating status to 'need_review', incrementing ai_count, and snapshotting the generation.
+    // 8. 唯一的回填动作：调用数据库 RPC
+    console.log(`[Database RPC] Calling complete_ai_generation for userId: ${userId}`);
     const { data: rpcData, error: rpcError } = await supabase.rpc(
       'complete_ai_generation',
       {
         p_entry_date: entryDate,
         p_title: structuredData.title || "Untitled Entry",
         p_generated_body: structuredData.summary || "",
-        p_user_id: userId,
+        p_user_id: userId, // 显式匹配数据库参数名
         p_used_preference: prefs || null,
         p_structured_patch: structuredData 
       }
@@ -167,6 +164,32 @@ serve(async (req) => {
       console.error("RPC Failure:", rpcError.message);
       throw rpcError;
     }
+
+    // 9. 调用 OpenAI 将日记转为向量
+    const embeddingResponse = await fetch("https://api.openai.com/v1/embeddings", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${OPENAI_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "text-embedding-3-small",
+        input: structuredData.summary
+      }),
+    });
+
+    const embeddingData = await embeddingResponse.json();
+    const [{ embedding }] = embeddingData.data;
+
+    // 10. 存入向量表
+    await supabase
+      .from('diary_embeddings')
+      .upsert({
+        diary_id: diaryId,
+        user_id: userId,
+        embedding: embedding,
+        content_snapshot: structuredData.summary
+      }, { onConflict: 'diary_id' });
 
     return json({ ok: true, diaryId, status: "need_review", rpcData });
 

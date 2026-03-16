@@ -10,7 +10,6 @@ class InsightsRepository {
 
   final ValueNotifier<InsightSnapshot?> weeklyNotifier = ValueNotifier(null);
   final ValueNotifier<MonthlyInsight?> monthlyNotifier = ValueNotifier(null);
-
   final ValueNotifier<bool> isLoading = ValueNotifier(false);
 
   InsightsRepository({

@@ -304,11 +304,11 @@ class InsightsViewModel extends ChangeNotifier {
 
     final emotionByDay = <DateTime, EmotionPoint>{};
 
-    for (final item in snapshot.last7DaysEmotions) {
-      final d = item.date;
-      if (d == null) continue;
-      emotionByDay[_dateOnly(d)] = item;
-    }
+    // for (final item in snapshot.last7DaysEmotions) {
+    //   final d = item.date;
+    //   if (d == null) continue;
+    //   emotionByDay[_dateOnly(d)] = item;
+    // }
 
     final List<WeeklyEmotionPoint> result = [];
 

@@ -76,4 +76,27 @@ class MonthlyInsightsRemoteDataSource {
 
     return null;
   }
+
+  Future<List<MonthlyInsight>> fetchAllMonthlyInsights() async {
+    try {
+      final uid = _client.auth.currentUser?.id;
+      if (uid == null) throw Exception('User not authenticated');
+
+      // 查询该用户所有的月度洞察，按时间倒序排列
+      final List<dynamic> response = await _client
+          .from('monthly_insights')
+          .select()
+          .eq('user_id', uid)
+          .order('month_year', ascending: false);
+
+      return response
+          .map(
+            (json) => MonthlyInsight.fromJson(Map<String, dynamic>.from(json)),
+          )
+          .toList();
+    } catch (e) {
+      debugPrint('fetchAllMonthlyInsights Error: $e');
+      return [];
+    }
+  }
 }

@@ -291,59 +291,66 @@ class InsightsViewModel extends ChangeNotifier {
     });
   }
 
-  List<WeeklyEmotionPoint> _buildWeeklyEmotionPointsFromSnapshot(
-    InsightSnapshot snapshot,
-  ) {
-    final endDay = _dateOnly(DateTime.now().subtract(const Duration(days: 1)));
-    final startDay = _shiftDate(endDay, -6);
+WeeklyEmotionPoint _toWeeklyEmotionPoint({
+  required DateTime day,
+  EmotionPoint? emotion,
+}) {
+  final storedValue =
+      emotion?.moodCode?.trim().isNotEmpty == true
+          ? emotion!.moodCode!.trim()
+          : emotion?.emoji?.trim();
 
-    final emotionByDay = <DateTime, EmotionPoint>{};
-
-    for (final item in snapshot.last7DaysEmotions) {
-      final d = item.date;
-      if (d == null) continue;
-      emotionByDay[_dateOnly(d)] = item;
-    }
-
-    final List<WeeklyEmotionPoint> result = [];
-
-    for (int i = 0; i < 7; i++) {
-      final day = _shiftDate(startDay, i);
-      final emotion = emotionByDay[day];
-
-      final storedValue =
-          emotion?.moodCode?.trim().isNotEmpty == true
-              ? emotion!.moodCode!.trim()
-              : emotion?.emoji?.trim();
-
-      if (storedValue == null || storedValue.isEmpty) {
-        result.add(
-          WeeklyEmotionPoint(
-            date: day,
-            dayLabel: _dayLabel(day),
-            dateLabel: '${day.day}',
-            emoji: null,
-            level: null,
-          ),
-        );
-        continue;
-      }
-
-      final mood = MoodX.fromStoredValue(storedValue);
-
-      result.add(
-        WeeklyEmotionPoint(
-          date: day,
-          dayLabel: _dayLabel(day),
-          dateLabel: '${day.day}',
-          emoji: mood.emoji,
-          level: mood.weight,
-        ),
-      );
-    }
-
-    return result;
+  if (storedValue == null || storedValue.isEmpty) {
+    return WeeklyEmotionPoint(
+      date: day,
+      dayLabel: _dayLabel(day),
+      dateLabel: '${day.day}',
+      emoji: null,
+      level: null,
+    );
   }
+
+  final mood = MoodX.fromStoredValue(storedValue);
+
+  return WeeklyEmotionPoint(
+    date: day,
+    dayLabel: _dayLabel(day),
+    dateLabel: '${day.day}',
+    emoji: mood.emoji,
+    level: mood.weight,
+  );
+}
+
+List<WeeklyEmotionPoint> _buildWeeklyEmotionPointsFromSnapshot(
+  InsightSnapshot snapshot,
+) {
+  final endDay = _dateOnly(DateTime.now().subtract(const Duration(days: 1)));
+  final startDay = _shiftDate(endDay, -6);
+
+  final emotionByDay = <DateTime, EmotionPoint>{};
+
+  for (final item in snapshot.last7DaysEmotions) {
+    final d = item.date;
+    if (d == null) continue;
+    emotionByDay[_dateOnly(d)] = item;
+  }
+
+  final List<WeeklyEmotionPoint> result = [];
+
+  for (int i = 0; i < 7; i++) {
+    final day = _shiftDate(startDay, i);
+    final emotion = emotionByDay[day];
+
+    result.add(
+      _toWeeklyEmotionPoint(
+        day: day,
+        emotion: emotion,
+      ),
+    );
+  }
+
+  return result;
+}
 
   DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 

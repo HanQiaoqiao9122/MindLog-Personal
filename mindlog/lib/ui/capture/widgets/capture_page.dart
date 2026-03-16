@@ -26,6 +26,24 @@ class CapturePage extends StatelessWidget {
       ),
       child: Consumer<CaptureViewModel>(
         builder: (context, vm, _) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!context.mounted) return;
+
+            final msg = vm.consumeUiMessage();
+            if (msg != null && msg.isNotEmpty) {
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  SnackBar(content: Text(msg)),
+                );
+            }
+
+            final shouldExit = vm.consumeShouldExitToTimeline();
+            if (shouldExit) {
+              onSaved();
+            }
+          });
+
           return Scaffold(
             backgroundColor: Colors.white,
             body: SafeArea(
@@ -91,7 +109,7 @@ class CapturePage extends StatelessWidget {
       case CaptureStep.processing:
         return CaptureProcessing(
           key: const ValueKey('processing'),
-          onStart: () => vm.submitAndWaitAI(onSaved: onSaved),
+          onStart: () => vm.runPendingProcessing(onSaved: onSaved),
         );
       case CaptureStep.result:
         return CaptureResult(

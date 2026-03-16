@@ -296,7 +296,6 @@ class InsightsViewModel extends ChangeNotifier {
     InsightSnapshot snapshot,
   ) {
     final points = snapshot.last7DaysEmotions;
-    print("===============${points.length}============");
     final result = <WeeklyEmotionPoint>[];
 
     for (final item in points) {
@@ -304,12 +303,9 @@ class InsightsViewModel extends ChangeNotifier {
       if (date == null) continue;
 
       final day = _dateOnly(date);
+      final rawEmoji = item.emoji?.trim() ?? '';
 
-      final rawValue = (item.moodCode?.trim().isNotEmpty == true)
-          ? item.moodCode!.trim()
-          : (item.emoji?.trim() ?? '');
-
-      if (rawValue.isEmpty) {
+      if (rawEmoji.isEmpty) {
         result.add(
           WeeklyEmotionPoint(
             date: day,
@@ -322,7 +318,7 @@ class InsightsViewModel extends ChangeNotifier {
         continue;
       }
 
-      final mood = MoodX.fromStoredValue(rawValue);
+      final mood = MoodX.fromStoredValue(rawEmoji);
 
       result.add(
         WeeklyEmotionPoint(
@@ -651,7 +647,8 @@ class InsightsViewModel extends ChangeNotifier {
 
   String _monthlyOverviewSummary(MonthlyInsight monthly) {
     if (monthly.frequentEmotions.isNotEmpty) {
-      final topMood = MoodX.fromStoredValue(monthly.frequentEmotions.first.emoji);
+      final topMood =
+          MoodX.fromStoredValue(monthly.frequentEmotions.first.emoji);
       return _overviewLabelFromMood(topMood);
     }
 

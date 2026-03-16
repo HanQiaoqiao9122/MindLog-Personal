@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:mindlog/data/repositories/insights_repository.dart';
 
-import '../../../data/model/diary_entry.dart';
 import '../../../data/model/insight_snapshot.dart';
 import '../../../data/model/monthly_insight.dart';
-import '../../../data/repositories/diary_repository.dart';
 import '../../core/models/mood.dart';
 
 enum InsightsTab { weekly, monthly }
@@ -158,14 +156,11 @@ class MonthlyDetailData {
 }
 
 class InsightsViewModel extends ChangeNotifier {
-  final IDiaryRepository _diaryRepository;
   final InsightsRepository _insightsRepository;
 
   InsightsViewModel({
-    required IDiaryRepository diaryRepository,
     required InsightsRepository insightsRepository,
-  })  : _diaryRepository = diaryRepository,
-        _insightsRepository = insightsRepository;
+  }) : _insightsRepository = insightsRepository;
 
   InsightsTab _selectedTab = InsightsTab.weekly;
 
@@ -180,7 +175,6 @@ class InsightsViewModel extends ChangeNotifier {
   InsightSnapshot? _weeklySnapshot;
   MonthlyInsight? _monthlySnapshot;
 
-  VoidCallback? _entriesListener;
   VoidCallback? _weeklyListener;
   VoidCallback? _monthlyListener;
 
@@ -206,16 +200,12 @@ class InsightsViewModel extends ChangeNotifier {
     _isInitialized = true;
 
     _isLoading = true;
+    _errorMessage = null;
     notifyListeners();
-
-    _entriesListener = () {
-      final diaryEntries = _diaryRepository.entriesNotifier.value;
-      _applyEntries(diaryEntries);
-      notifyListeners();
-    };
 
     _weeklyListener = () {
       _weeklySnapshot = _insightsRepository.weeklyNotifier.value;
+      _applyWeeklySnapshot(_weeklySnapshot);
       notifyListeners();
     };
 
@@ -224,17 +214,16 @@ class InsightsViewModel extends ChangeNotifier {
       notifyListeners();
     };
 
-    _diaryRepository.entriesNotifier.addListener(_entriesListener!);
     _insightsRepository.weeklyNotifier.addListener(_weeklyListener!);
     _insightsRepository.monthlyNotifier.addListener(_monthlyListener!);
 
     try {
-      final entries = await _diaryRepository.fetchEntries();
-      _applyEntries(entries);
-
       await _insightsRepository.loadAll();
+
       _weeklySnapshot = _insightsRepository.weeklyNotifier.value;
       _monthlySnapshot = _insightsRepository.monthlyNotifier.value;
+
+      _applyWeeklySnapshot(_weeklySnapshot);
     } catch (e, st) {
       debugPrint('Insights init error: $e');
       debugPrintStack(stackTrace: st);
@@ -251,12 +240,12 @@ class InsightsViewModel extends ChangeNotifier {
       _isLoading = true;
       notifyListeners();
 
-      final entries = await _diaryRepository.fetchEntries();
-      _applyEntries(entries);
-
       await _insightsRepository.loadAll();
+
       _weeklySnapshot = _insightsRepository.weeklyNotifier.value;
       _monthlySnapshot = _insightsRepository.monthlyNotifier.value;
+
+      _applyWeeklySnapshot(_weeklySnapshot);
     } catch (e, st) {
       debugPrint('Insights refresh error: $e');
       debugPrintStack(stackTrace: st);
@@ -267,18 +256,17 @@ class InsightsViewModel extends ChangeNotifier {
     }
   }
 
-  void _applyEntries(List<DiaryEntry> entries) {
-    _totalEntries = entries.length;
-    _recentEntries = _countRecentEntries(entries);
-    _weeklyEmotionPoints = _buildWeeklyEmotionPoints(entries);
-
-    debugPrint('recentEntries = $_recentEntries');
-    debugPrint('weekly points length = ${_weeklyEmotionPoints.length}');
-    for (final p in _weeklyEmotionPoints) {
-      debugPrint(
-        'point -> ${p.dayLabel} ${p.dateLabel}, emoji=${p.emoji}, level=${p.level}',
-      );
+  void _applyWeeklySnapshot(InsightSnapshot? snapshot) {
+    if (snapshot == null) {
+      _totalEntries = 0;
+      _recentEntries = 0;
+      _weeklyEmotionPoints = _buildEmptyWeeklyEmotionPoints();
+      return;
     }
+
+    _totalEntries = snapshot.totalEntries ?? 0;
+    _recentEntries = snapshot.last7DaysCount ?? 0;
+    _weeklyEmotionPoints = _buildWeeklyEmotionPointsFromSnapshot(snapshot);
   }
 
   void switchTab(InsightsTab tab) {
@@ -287,36 +275,48 @@ class InsightsViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  int _countRecentEntries(List<DiaryEntry> entries) {
-    final today = _dateOnly(DateTime.now());
-    final startDay = _shiftDate(today, -6);
+  List<WeeklyEmotionPoint> _buildEmptyWeeklyEmotionPoints() {
+    final endDay = _dateOnly(DateTime.now().subtract(const Duration(days: 1)));
+    final startDay = _shiftDate(endDay, -6);
 
-    return entries.where((entry) {
-      final d = _dateOnly(entry.entryDate);
-      return !d.isBefore(startDay) && !d.isAfter(today);
-    }).length;
+    return List<WeeklyEmotionPoint>.generate(7, (i) {
+      final day = _shiftDate(startDay, i);
+      return WeeklyEmotionPoint(
+        date: day,
+        dayLabel: _dayLabel(day),
+        dateLabel: '${day.day}',
+        emoji: null,
+        level: null,
+      );
+    });
   }
 
-  List<WeeklyEmotionPoint> _buildWeeklyEmotionPoints(List<DiaryEntry> entries) {
-    final today = _dateOnly(DateTime.now());
-    final startDay = _shiftDate(today, -6);
+  List<WeeklyEmotionPoint> _buildWeeklyEmotionPointsFromSnapshot(
+    InsightSnapshot snapshot,
+  ) {
+    final endDay = _dateOnly(DateTime.now().subtract(const Duration(days: 1)));
+    final startDay = _shiftDate(endDay, -6);
 
-    final Map<DateTime, DiaryEntry> entryByDay = {
-      for (final entry in entries) _dateOnly(entry.entryDate): entry,
-    };
+    final emotionByDay = <DateTime, EmotionPoint>{};
+
+    for (final item in snapshot.last7DaysEmotions) {
+      final d = item.date;
+      if (d == null) continue;
+      emotionByDay[_dateOnly(d)] = item;
+    }
 
     final List<WeeklyEmotionPoint> result = [];
 
     for (int i = 0; i < 7; i++) {
       final day = _shiftDate(startDay, i);
-      final entry = entryByDay[day];
+      final emotion = emotionByDay[day];
 
-      debugPrint('date: $day');
-      debugPrint('emoji raw: ${entry?.emoji}');
+      final storedValue =
+          emotion?.moodCode?.trim().isNotEmpty == true
+              ? emotion!.moodCode!.trim()
+              : emotion?.emoji?.trim();
 
-      final emojiKey = entry?.emoji.trim();
-
-      if (entry == null || emojiKey == null || emojiKey.isEmpty) {
+      if (storedValue == null || storedValue.isEmpty) {
         result.add(
           WeeklyEmotionPoint(
             date: day,
@@ -329,7 +329,7 @@ class InsightsViewModel extends ChangeNotifier {
         continue;
       }
 
-      final mood = MoodX.fromKey(emojiKey);
+      final mood = MoodX.fromStoredValue(storedValue);
 
       result.add(
         WeeklyEmotionPoint(
@@ -378,15 +378,26 @@ class InsightsViewModel extends ChangeNotifier {
 
   String get overallMoodTitle => 'Overall Mood';
 
-  String get overallMoodDescription =>
-      (_weeklySnapshot?.overallMoodWord ?? '') +
-      ' - ' +
-      (_weeklySnapshot?.overallMoodText ?? '');
+  String get overallMoodDescription {
+    final word = _weeklySnapshot?.overallMoodWord?.trim() ?? '';
+    final text = _weeklySnapshot?.overallMoodText?.trim() ?? '';
+
+    if (word.isEmpty && text.isEmpty) return '';
+    if (word.isEmpty) return text;
+    if (text.isEmpty) return word;
+    return '$word - $text';
+  }
 
   String get weeklyHighlightTitle => '7-DAY HIGHLIGHT';
   String get weeklyHighlightLabel => 'BEST PERIOD';
 
   String get weeklyHighlightDateRange {
+    final snapshot = _weeklySnapshot;
+
+    if (snapshot?.startDate != null && snapshot?.endDate != null) {
+      return '${_formatMonthDay(snapshot!.startDate!)} – ${_formatMonthDay(snapshot.endDate!)}';
+    }
+
     final pointsWithEmoji = _weeklyEmotionPoints
         .where((p) => p.emoji != null && p.emoji!.isNotEmpty)
         .toList();
@@ -399,7 +410,7 @@ class InsightsViewModel extends ChangeNotifier {
   String get weeklyHighlightDescription {
     final text = _weeklySnapshot?.bestPeriodSummary?.trim();
     if (text != null && text.isNotEmpty) return text;
-    return 'This section shows the emoji and date from your weekly emotion trend.';
+    return 'This section shows the strongest emotional period in your last 7 days.';
   }
 
   List<WeeklyHighlightChip> get weeklyHighlightChips {
@@ -423,18 +434,7 @@ class InsightsViewModel extends ChangeNotifier {
       return const [
         InsightItem(
           icon: Icons.favorite_border_rounded,
-          text:
-              'Your entries show a strong pattern of growth mindset, especially when facing challenges.',
-        ),
-        InsightItem(
-          icon: Icons.trending_up_rounded,
-          text:
-              'You tend to reflect more during weekday evenings, which aligns with better emotional processing.',
-        ),
-        InsightItem(
-          icon: Icons.auto_awesome_outlined,
-          text:
-              'Walking and nature activities consistently correlate with improved mood in your reflections.',
+          text: 'No weekly insights available yet.',
         ),
       ];
     }
@@ -457,18 +457,7 @@ class InsightsViewModel extends ChangeNotifier {
       return const [
         SuggestionItem(
           index: 1,
-          text:
-              'Consider scheduling regular nature walks to maintain emotional balance.',
-        ),
-        SuggestionItem(
-          index: 2,
-          text:
-              'Continue your evening reflection practice — it\'s working well for you.',
-        ),
-        SuggestionItem(
-          index: 3,
-          text:
-              'When feeling stuck, try taking a short break or changing your environment.',
+          text: 'No suggestions available yet.',
         ),
       ];
     }
@@ -489,222 +478,232 @@ class InsightsViewModel extends ChangeNotifier {
 
   List<MonthlyInsightItem> get monthlyItems {
     final monthly = _monthlySnapshot;
-    if (monthly == null) {
-      return const [
-        MonthlyInsightItem(
-          monthKey: '2026-02',
-          monthTitle: 'February 2026',
-          emoji: '🤩',
-          entryCount: 5,
-          sentimentPercent: 10,
-          isLatest: true,
-        ),
-        MonthlyInsightItem(
-          monthKey: '2026-01',
-          monthTitle: 'January 2026',
-          emoji: '😳',
-          entryCount: 2,
-          sentimentPercent: 28,
-        ),
-        MonthlyInsightItem(
-          monthKey: '2025-12',
-          monthTitle: 'December 2025',
-          emoji: '😊',
-          entryCount: 1,
-          sentimentPercent: 60,
-        ),
-      ];
-    }
+    if (monthly == null) return const [];
 
-    // 后面接真实 monthlySnapshot 时，在这里映射成 MonthlyInsightItem
-    debugPrint('monthly snapshot loaded: $monthly');
-    return const [
+    return [
       MonthlyInsightItem(
-        monthKey: '2026-02',
-        monthTitle: 'February 2026',
-        emoji: '🤩',
-        entryCount: 5,
-        sentimentPercent: 10,
+        monthKey: _monthKey(monthly.monthYear),
+        monthTitle: _formatMonthYear(monthly.monthYear),
+        emoji: _monthlyLeadingMood(monthly).emoji,
+        entryCount: monthly.totalEntries,
+        sentimentPercent: _sentimentPercent(monthly.avgSentiment),
         isLatest: true,
-      ),
-      MonthlyInsightItem(
-        monthKey: '2026-01',
-        monthTitle: 'January 2026',
-        emoji: '😳',
-        entryCount: 2,
-        sentimentPercent: 28,
-      ),
-      MonthlyInsightItem(
-        monthKey: '2025-12',
-        monthTitle: 'December 2025',
-        emoji: '😊',
-        entryCount: 1,
-        sentimentPercent: 60,
       ),
     ];
   }
 
   MonthlyDetailData monthlyDetailFor(MonthlyInsightItem item) {
-    switch (item.monthKey) {
-      case '2026-02':
-        return MonthlyDetailData(
-          monthTitle: 'February 2026',
-          reportSubtitle: 'Monthly Reflection Report',
-          overviewTitle: 'MONTHLY OVERVIEW',
-          overviewSummary: 'Emotionally Balanced',
-          overviewStats: const [
-            MonthlyOverviewStat(value: '5', label: 'Entries'),
-            MonthlyOverviewStat(value: '10%', label: 'Avg.\nSentiment'),
-            MonthlyOverviewStat(value: '5', label: 'Emotions'),
-          ],
-          emotions: const [
-            MonthlyEmotionStat(emoji: '🤩', count: 1),
-            MonthlyEmotionStat(emoji: '😊', count: 1),
-            MonthlyEmotionStat(emoji: '😌', count: 1),
-            MonthlyEmotionStat(emoji: '😳', count: 1),
-            MonthlyEmotionStat(emoji: '😰', count: 1),
-          ],
-          highlights: const [
-            MonthlyHighlightMoment(
-              emoji: '🤩',
-              title: 'Celebration & Career Milestone',
-              dateLabel: 'Mar 5',
-              description:
-                  'Got promoted today! The whole team celebrated and I feel incredibly grateful and excited about this new chapter.',
-            ),
-            MonthlyHighlightMoment(
-              emoji: '😊',
-              title: 'Productive Energy Day',
-              dateLabel: 'Mar 4',
-              description:
-                  'Started the day with an intense workout. The endorphins carried me through a super productive workday.',
-            ),
-            MonthlyHighlightMoment(
-              emoji: '😌',
-              title: 'Steady & Calm',
-              dateLabel: 'Mar 3',
-              description:
-                  'A quiet, ordinary day. Sometimes these peaceful moments are exactly what I need.',
-            ),
-          ],
-          reflections: const [
-            MonthlyDeepReflection(
-              dateLabel: 'Mar 4',
-              quote: '"Physical activity really boosts your mental clarity."',
-            ),
-            MonthlyDeepReflection(
-              dateLabel: 'Mar 2',
-              quote:
-                  '"Relationships require vulnerability and honesty, even when it is hard."',
-            ),
-            MonthlyDeepReflection(
-              dateLabel: 'Mar 1',
-              quote:
-                  '"Remember to ask for help when you need it. You cannot do everything alone."',
-            ),
-          ],
-          topics: const [
-            MonthlyTopicItem(tag: '#Career', count: 1),
-            MonthlyTopicItem(tag: '#Celebration', count: 1),
-            MonthlyTopicItem(tag: '#Fitness', count: 1),
-            MonthlyTopicItem(tag: '#Productivity', count: 1),
-            MonthlyTopicItem(tag: '#DailyMoments', count: 1),
-          ],
-          aiInsightTitle: 'MONTHLY PATTERNS',
-          aiInsightBody:
-              'This month showed a strong emphasis on #Career, appearing in 1 entries. Your reflections indicate increasing self-awareness and emotional processing.',
-        );
+    final monthly = _monthlySnapshot;
 
-      case '2026-01':
-        return MonthlyDetailData(
-          monthTitle: item.monthTitle,
-          reportSubtitle: 'Monthly Reflection Report',
-          overviewTitle: 'MONTHLY OVERVIEW',
-          overviewSummary: 'Reflective & Recovering',
-          overviewStats: [
-            MonthlyOverviewStat(value: '${item.entryCount}', label: 'Entries'),
-            MonthlyOverviewStat(
-              value: '${item.sentimentPercent}%',
-              label: 'Avg.\nSentiment',
-            ),
-            const MonthlyOverviewStat(value: '2', label: 'Emotions'),
-          ],
-          emotions: const [
-            MonthlyEmotionStat(emoji: '😳', count: 1),
-            MonthlyEmotionStat(emoji: '😌', count: 1),
-          ],
-          highlights: const [
-            MonthlyHighlightMoment(
-              emoji: '😳',
-              title: 'Unexpected Pressure',
-              dateLabel: 'Jan 18',
-              description:
-                  'A lot happened at once and it felt overwhelming, but writing it down helped organize the stress.',
-            ),
-            MonthlyHighlightMoment(
-              emoji: '😌',
-              title: 'Quiet Recovery',
-              dateLabel: 'Jan 21',
-              description:
-                  'A slower day helped reset your rhythm and gave you room to breathe.',
-            ),
-          ],
-          reflections: const [
-            MonthlyDeepReflection(
-              dateLabel: 'Jan 21',
-              quote: '"Rest is not wasted time."',
-            ),
-          ],
-          topics: const [
-            MonthlyTopicItem(tag: '#Stress', count: 1),
-            MonthlyTopicItem(tag: '#Recovery', count: 1),
-          ],
-          aiInsightTitle: 'MONTHLY PATTERNS',
-          aiInsightBody:
-              'Your January reflections suggest a pattern of processing pressure first, then gradually moving toward emotional recovery.',
-        );
-
-      case '2025-12':
-      default:
-        return MonthlyDetailData(
-          monthTitle: item.monthTitle,
-          reportSubtitle: 'Monthly Reflection Report',
-          overviewTitle: 'MONTHLY OVERVIEW',
-          overviewSummary: 'Warm & Positive',
-          overviewStats: [
-            MonthlyOverviewStat(value: '${item.entryCount}', label: 'Entries'),
-            MonthlyOverviewStat(
-              value: '${item.sentimentPercent}%',
-              label: 'Avg.\nSentiment',
-            ),
-            const MonthlyOverviewStat(value: '1', label: 'Emotions'),
-          ],
-          emotions: const [
-            MonthlyEmotionStat(emoji: '😊', count: 1),
-          ],
-          highlights: const [
-            MonthlyHighlightMoment(
-              emoji: '😊',
-              title: 'Small Joys',
-              dateLabel: 'Dec 22',
-              description:
-                  'A simple but meaningful day that left you feeling grounded and content.',
-            ),
-          ],
-          reflections: const [
-            MonthlyDeepReflection(
-              dateLabel: 'Dec 22',
-              quote: '"Peace can come from very ordinary moments."',
-            ),
-          ],
-          topics: const [
-            MonthlyTopicItem(tag: '#Gratitude', count: 1),
-          ],
-          aiInsightTitle: 'MONTHLY PATTERNS',
-          aiInsightBody:
-              'Your December entry points to gratitude and emotional steadiness as the dominant theme.',
-        );
+    if (monthly == null) {
+      return MonthlyDetailData(
+        monthTitle: item.monthTitle,
+        reportSubtitle: 'Monthly Reflection Report',
+        overviewTitle: 'MONTHLY OVERVIEW',
+        overviewSummary: 'No monthly insight available yet',
+        overviewStats: const [
+          MonthlyOverviewStat(value: '0', label: 'Entries'),
+          MonthlyOverviewStat(value: '0%', label: 'Avg.\nSentiment'),
+          MonthlyOverviewStat(value: '0', label: 'Emotions'),
+        ],
+        emotions: const [],
+        highlights: const [],
+        reflections: const [],
+        topics: const [],
+        aiInsightTitle: 'MONTHLY PATTERNS',
+        aiInsightBody: 'No monthly patterns available yet.',
+      );
     }
+
+    final overviewSummary = _monthlyOverviewSummary(monthly);
+    final emotions = _buildMonthlyEmotionStats(monthly);
+    final highlights = _buildMonthlyHighlights(monthly);
+    final reflections = _buildMonthlyReflections(monthly);
+    final topics = _buildMonthlyTopics(monthly);
+
+    return MonthlyDetailData(
+      monthTitle: _formatMonthYear(monthly.monthYear),
+      reportSubtitle: 'Monthly Reflection Report',
+      overviewTitle: 'MONTHLY OVERVIEW',
+      overviewSummary: overviewSummary,
+      overviewStats: [
+        MonthlyOverviewStat(
+          value: '${monthly.totalEntries}',
+          label: 'Entries',
+        ),
+        MonthlyOverviewStat(
+          value: '${_sentimentPercent(monthly.avgSentiment)}%',
+          label: 'Avg.\nSentiment',
+        ),
+        MonthlyOverviewStat(
+          value: '${monthly.uniqueEmotionCount}',
+          label: 'Emotions',
+        ),
+      ],
+      emotions: emotions,
+      highlights: highlights,
+      reflections: reflections,
+      topics: topics,
+      aiInsightTitle: 'MONTHLY PATTERNS',
+      aiInsightBody:
+          (monthly.monthlyPatterns?.trim().isNotEmpty ?? false)
+              ? monthly.monthlyPatterns!.trim()
+              : 'No monthly patterns available yet.',
+    );
+  }
+
+  List<MonthlyEmotionStat> _buildMonthlyEmotionStats(MonthlyInsight monthly) {
+    return monthly.frequentEmotions
+        .where((e) => e.count > 0)
+        .map((e) {
+          final mood = MoodX.fromStoredValue(e.emoji);
+          return MonthlyEmotionStat(
+            emoji: mood.emoji,
+            count: e.count,
+          );
+        })
+        .toList();
+  }
+
+  List<MonthlyHighlightMoment> _buildMonthlyHighlights(MonthlyInsight monthly) {
+    if (monthly.highlights.isNotEmpty) {
+      return monthly.highlights.map((e) {
+        final map = Map<String, dynamic>.from(e);
+
+        final rawMood =
+            (map['emoji'] ?? map['mood'] ?? map['emotion'] ?? '').toString();
+
+        final title = (map['title'] ??
+                map['heading'] ??
+                map['label'] ??
+                map['summary'] ??
+                'Highlight')
+            .toString();
+
+        final dateLabel = _stringOrEmpty(
+          map['date_label'] ?? map['date'] ?? map['day'],
+        );
+
+        final description = (map['description'] ??
+                map['content'] ??
+                map['text'] ??
+                map['detail'] ??
+                '')
+            .toString();
+
+        final mood = rawMood.trim().isEmpty
+            ? null
+            : MoodX.fromStoredValue(rawMood);
+
+        return MonthlyHighlightMoment(
+          emoji: mood?.emoji ?? '✨',
+          title: title,
+          dateLabel: dateLabel,
+          description: description,
+        );
+      }).toList();
+    }
+
+    if (monthly.topEvents.isNotEmpty) {
+      return monthly.topEvents.map((e) {
+        return MonthlyHighlightMoment(
+          emoji: _monthlyLeadingMood(monthly).emoji,
+          title: e.eventDescription.isEmpty ? 'Key Topic' : e.eventDescription,
+          dateLabel: '',
+          description:
+              'Mentioned ${e.count} time${e.count == 1 ? '' : 's'} this month.',
+        );
+      }).toList();
+    }
+
+    return const [];
+  }
+
+  List<MonthlyDeepReflection> _buildMonthlyReflections(MonthlyInsight monthly) {
+    return monthly.deepReflections.map((e) {
+      final map = Map<String, dynamic>.from(e);
+
+      final dateLabel =
+          (map['date_label'] ?? map['title'] ?? map['date'] ?? 'Reflection')
+              .toString();
+
+      final quote = (map['quote'] ?? map['content'] ?? map['text'] ?? '')
+          .toString();
+
+      return MonthlyDeepReflection(
+        dateLabel: dateLabel,
+        quote: quote,
+      );
+    }).toList();
+  }
+
+  List<MonthlyTopicItem> _buildMonthlyTopics(MonthlyInsight monthly) {
+    return monthly.topEvents
+        .where((e) => e.eventDescription.trim().isNotEmpty)
+        .map(
+          (e) => MonthlyTopicItem(
+            tag: _topicTag(e.eventDescription),
+            count: e.count,
+          ),
+        )
+        .toList();
+  }
+
+  String _monthlyOverviewSummary(MonthlyInsight monthly) {
+    if (monthly.frequentEmotions.isNotEmpty) {
+      final topMood = MoodX.fromStoredValue(monthly.frequentEmotions.first.emoji);
+      return _overviewLabelFromMood(topMood);
+    }
+
+    if (monthly.monthlyPatterns?.trim().isNotEmpty ?? false) {
+      return monthly.monthlyPatterns!.trim();
+    }
+
+    return 'Your monthly reflection summary';
+  }
+
+  Mood _monthlyLeadingMood(MonthlyInsight monthly) {
+    if (monthly.frequentEmotions.isEmpty) return Mood.good;
+    return MoodX.fromStoredValue(monthly.frequentEmotions.first.emoji);
+  }
+
+  String _overviewLabelFromMood(Mood mood) {
+    switch (mood) {
+      case Mood.happy:
+        return 'Mostly Happy';
+      case Mood.good:
+        return 'Generally Positive';
+      case Mood.neutral:
+        return 'Emotionally Steady';
+      case Mood.sad:
+        return 'A Bit Low';
+      case Mood.distressed:
+        return 'Somewhat Overwhelmed';
+      case Mood.angry:
+        return 'Tense & Frustrated';
+      case Mood.tired:
+        return 'Low Energy';
+    }
+  }
+
+  int _sentimentPercent(double value) {
+    if (value <= 1.0) {
+      return (value * 100).round();
+    }
+    return value.round();
+  }
+
+  String _topicTag(String text) {
+    final cleaned = text.trim();
+    if (cleaned.isEmpty) return '#Topic';
+
+    if (cleaned.startsWith('#')) return cleaned;
+    return '#${cleaned.replaceAll(' ', '')}';
+  }
+
+  String _stringOrEmpty(dynamic value) {
+    if (value == null) return '';
+    return value.toString();
   }
 
   IconData _insightIconByIndex(int index) {
@@ -738,11 +737,32 @@ class InsightsViewModel extends ChangeNotifier {
     return '${months[d.month]} ${d.day}';
   }
 
+  String _formatMonthYear(DateTime d) {
+    const months = [
+      '',
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+    return '${months[d.month]} ${d.year}';
+  }
+
+  String _monthKey(DateTime d) {
+    final month = d.month.toString().padLeft(2, '0');
+    return '${d.year}-$month';
+  }
+
   @override
   void dispose() {
-    if (_entriesListener != null) {
-      _diaryRepository.entriesNotifier.removeListener(_entriesListener!);
-    }
     if (_weeklyListener != null) {
       _insightsRepository.weeklyNotifier.removeListener(_weeklyListener!);
     }

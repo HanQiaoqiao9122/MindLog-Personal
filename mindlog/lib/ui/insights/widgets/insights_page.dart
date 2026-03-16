@@ -19,7 +19,6 @@ class InsightsPage extends StatelessWidget {
     return ChangeNotifierProvider(
       create: (context) {
       final vm = InsightsViewModel(
-        diaryRepository: context.read<IDiaryRepository>(),
         insightsRepository: context.read<InsightsRepository>()
       );
       WidgetsBinding.instance.addPostFrameCallback((_) {

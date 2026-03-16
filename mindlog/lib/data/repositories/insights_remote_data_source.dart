@@ -130,6 +130,10 @@ class InsightsRemoteDataSource {
   /// - user_id
   /// - start_date
   /// - end_date
+  ///
+  /// 注意：
+  /// function 已经负责写入 insights 表，
+  /// 前端这里只负责调用，不再重复 insert。
   Future<void> generateWeeklyInsight() async {
     final uid = _requireUserId();
     final range = _getLast7DaysRangeExcludingToday();
@@ -159,34 +163,6 @@ class InsightsRemoteDataSource {
         'weekly_reflection failed: status=${res.status}, data=${res.data}',
       );
     }
-
-    final data = res.data;
-    if (data == null) {
-      throw Exception('weekly_reflection returned null');
-    }
-
-    final insertPayload = {
-      'user_id': uid,
-      'start_date': _dateOnly(startDate),
-      'end_date': _dateOnly(endDate),
-      'total_entries': data['total_entries'],
-      'last_7_days_count': data['last_7_days_count'],
-      'last_7_days_emotions': data['last_7_days_emotions'],
-      'overall_mood_word': data['overall_mood_word'],
-      'overall_mood_text': data['overall_mood_text'],
-      'key_insights': data['key_insights'],
-      'ai_suggestions': data['ai_suggestions'],
-      'best_period_summary': data['best_period_summary'],
-      'created_at': DateTime.now().toIso8601String(),
-    };
-
-    debugPrint('insights insertPayload = $insertPayload');
-
-    await _client.from('insights').insert(insertPayload);
-
-    debugPrint('insight insert success');
-
-    debugPrint('REQUEST_BODY = $requestBody');
   }
 
   /// 5. 总流程

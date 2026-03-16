@@ -174,9 +174,11 @@ class InsightsViewModel extends ChangeNotifier {
 
   InsightSnapshot? _weeklySnapshot;
   MonthlyInsight? _monthlySnapshot;
+  List<MonthlyInsight> _monthlySnapshots = const [];
 
   VoidCallback? _weeklyListener;
   VoidCallback? _monthlyListener;
+  VoidCallback? _monthlyListListener;
 
   InsightsTab get selectedTab => _selectedTab;
   bool get isWeekly => _selectedTab == InsightsTab.weekly;
@@ -191,6 +193,7 @@ class InsightsViewModel extends ChangeNotifier {
 
   InsightSnapshot? get weeklySnapshot => _weeklySnapshot;
   MonthlyInsight? get monthlySnapshot => _monthlySnapshot;
+  List<MonthlyInsight> get monthlySnapshots => _monthlySnapshots;
 
   String get title => 'Insights';
   String get subtitle => 'Your reflection journey analyzed';
@@ -214,14 +217,25 @@ class InsightsViewModel extends ChangeNotifier {
       notifyListeners();
     };
 
+    _monthlyListListener = () {
+      _monthlySnapshots = List<MonthlyInsight>.from(
+        _insightsRepository.monthlyListNotifier.value,
+      )..sort((a, b) => b.monthYear.compareTo(a.monthYear));
+      notifyListeners();
+    };
+
     _insightsRepository.weeklyNotifier.addListener(_weeklyListener!);
     _insightsRepository.monthlyNotifier.addListener(_monthlyListener!);
+    _insightsRepository.monthlyListNotifier.addListener(_monthlyListListener!);
 
     try {
       await _insightsRepository.loadAll();
 
       _weeklySnapshot = _insightsRepository.weeklyNotifier.value;
       _monthlySnapshot = _insightsRepository.monthlyNotifier.value;
+      _monthlySnapshots = List<MonthlyInsight>.from(
+        _insightsRepository.monthlyListNotifier.value,
+      )..sort((a, b) => b.monthYear.compareTo(a.monthYear));
 
       _applyWeeklySnapshot(_weeklySnapshot);
     } catch (e, st) {
@@ -244,6 +258,9 @@ class InsightsViewModel extends ChangeNotifier {
 
       _weeklySnapshot = _insightsRepository.weeklyNotifier.value;
       _monthlySnapshot = _insightsRepository.monthlyNotifier.value;
+      _monthlySnapshots = List<MonthlyInsight>.from(
+        _insightsRepository.monthlyListNotifier.value,
+      )..sort((a, b) => b.monthYear.compareTo(a.monthYear));
 
       _applyWeeklySnapshot(_weeklySnapshot);
     } catch (e, st) {
@@ -260,7 +277,7 @@ class InsightsViewModel extends ChangeNotifier {
     if (snapshot == null) {
       _totalEntries = 0;
       _recentEntries = 0;
-      _weeklyEmotionPoints = _buildEmptyWeeklyEmotionPoints();
+      _weeklyEmotionPoints = const [];
       return;
     }
 
@@ -275,48 +292,24 @@ class InsightsViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<WeeklyEmotionPoint> _buildEmptyWeeklyEmotionPoints() {
-    final endDay = _dateOnly(DateTime.now().subtract(const Duration(days: 1)));
-    final startDay = _shiftDate(endDay, -6);
-
-    return List<WeeklyEmotionPoint>.generate(7, (i) {
-      final day = _shiftDate(startDay, i);
-      return WeeklyEmotionPoint(
-        date: day,
-        dayLabel: _dayLabel(day),
-        dateLabel: '${day.day}',
-        emoji: null,
-        level: null,
-      );
-    });
-  }
-
   List<WeeklyEmotionPoint> _buildWeeklyEmotionPointsFromSnapshot(
     InsightSnapshot snapshot,
   ) {
-    final endDay = _dateOnly(DateTime.now().subtract(const Duration(days: 1)));
-    final startDay = _shiftDate(endDay, -6);
+    final points = snapshot.last7DaysEmotions;
+    print("===============${points.length}============");
+    final result = <WeeklyEmotionPoint>[];
 
-    final emotionByDay = <DateTime, EmotionPoint>{};
+    for (final item in points) {
+      final date = item.date;
+      if (date == null) continue;
 
-    for (final item in snapshot.last7DaysEmotions) {
-      final d = item.date;
-      if (d == null) continue;
-      emotionByDay[_dateOnly(d)] = item;
-    }
+      final day = _dateOnly(date);
 
-    final List<WeeklyEmotionPoint> result = [];
+      final rawValue = (item.moodCode?.trim().isNotEmpty == true)
+          ? item.moodCode!.trim()
+          : (item.emoji?.trim() ?? '');
 
-    for (int i = 0; i < 7; i++) {
-      final day = _shiftDate(startDay, i);
-      final emotion = emotionByDay[day];
-
-      final storedValue =
-          emotion?.moodCode?.trim().isNotEmpty == true
-              ? emotion!.moodCode!.trim()
-              : emotion?.emoji?.trim();
-
-      if (storedValue == null || storedValue.isEmpty) {
+      if (rawValue.isEmpty) {
         result.add(
           WeeklyEmotionPoint(
             date: day,
@@ -329,7 +322,7 @@ class InsightsViewModel extends ChangeNotifier {
         continue;
       }
 
-      final mood = MoodX.fromStoredValue(storedValue);
+      final mood = MoodX.fromStoredValue(rawValue);
 
       result.add(
         WeeklyEmotionPoint(
@@ -342,14 +335,11 @@ class InsightsViewModel extends ChangeNotifier {
       );
     }
 
+    result.sort((a, b) => a.date.compareTo(b.date));
     return result;
   }
 
   DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
-
-  DateTime _shiftDate(DateTime base, int days) {
-    return DateTime(base.year, base.month, base.day + days);
-  }
 
   String _dayLabel(DateTime d) {
     switch (d.weekday) {
@@ -477,23 +467,33 @@ class InsightsViewModel extends ChangeNotifier {
       'Explore your monthly reflection reports. Each month shows your emotional journey and key insights.';
 
   List<MonthlyInsightItem> get monthlyItems {
-    final monthly = _monthlySnapshot;
-    if (monthly == null) return const [];
+    if (_monthlySnapshots.isEmpty) return const [];
 
-    return [
-      MonthlyInsightItem(
+    return List<MonthlyInsightItem>.generate(_monthlySnapshots.length, (index) {
+      final monthly = _monthlySnapshots[index];
+      return MonthlyInsightItem(
         monthKey: _monthKey(monthly.monthYear),
         monthTitle: _formatMonthYear(monthly.monthYear),
         emoji: _monthlyLeadingMood(monthly).emoji,
         entryCount: monthly.totalEntries,
         sentimentPercent: _sentimentPercent(monthly.avgSentiment),
-        isLatest: true,
-      ),
-    ];
+        isLatest: index == 0,
+      );
+    });
+  }
+
+  MonthlyInsight? _findMonthlyInsightByItem(MonthlyInsightItem item) {
+    try {
+      return _monthlySnapshots.firstWhere(
+        (m) => _monthKey(m.monthYear) == item.monthKey,
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   MonthlyDetailData monthlyDetailFor(MonthlyInsightItem item) {
-    final monthly = _monthlySnapshot;
+    final monthly = _findMonthlyInsightByItem(item);
 
     if (monthly == null) {
       return MonthlyDetailData(
@@ -580,11 +580,11 @@ class InsightsViewModel extends ChangeNotifier {
                 'Highlight')
             .toString();
 
-        final dateLabel = _stringOrEmpty(
+        final dateLabel = _normalizeDateLabel(
           map['date_label'] ?? map['date'] ?? map['day'],
         );
 
-        final description = (map['description'] ??
+        final description = (map['summary'] ??
                 map['content'] ??
                 map['text'] ??
                 map['detail'] ??
@@ -608,7 +608,7 @@ class InsightsViewModel extends ChangeNotifier {
       return monthly.topEvents.map((e) {
         return MonthlyHighlightMoment(
           emoji: _monthlyLeadingMood(monthly).emoji,
-          title: e.eventDescription.isEmpty ? 'Key Topic' : e.eventDescription,
+          title: e.topic.trim().isEmpty ? 'Key Topic' : e.topic,
           dateLabel: '',
           description:
               'Mentioned ${e.count} time${e.count == 1 ? '' : 's'} this month.',
@@ -623,9 +623,9 @@ class InsightsViewModel extends ChangeNotifier {
     return monthly.deepReflections.map((e) {
       final map = Map<String, dynamic>.from(e);
 
-      final dateLabel =
-          (map['date_label'] ?? map['title'] ?? map['date'] ?? 'Reflection')
-              .toString();
+      final dateLabel = _normalizeDateLabel(
+        map['date_label'] ?? map['title'] ?? map['date'] ?? 'Reflection',
+      );
 
       final quote = (map['quote'] ?? map['content'] ?? map['text'] ?? '')
           .toString();
@@ -639,10 +639,10 @@ class InsightsViewModel extends ChangeNotifier {
 
   List<MonthlyTopicItem> _buildMonthlyTopics(MonthlyInsight monthly) {
     return monthly.topEvents
-        .where((e) => e.eventDescription.trim().isNotEmpty)
+        .where((e) => e.topic.trim().isNotEmpty)
         .map(
           (e) => MonthlyTopicItem(
-            tag: _topicTag(e.eventDescription),
+            tag: _topicTag(e.topic),
             count: e.count,
           ),
         )
@@ -701,9 +701,22 @@ class InsightsViewModel extends ChangeNotifier {
     return '#${cleaned.replaceAll(' ', '')}';
   }
 
-  String _stringOrEmpty(dynamic value) {
+  String _normalizeDateLabel(dynamic value) {
     if (value == null) return '';
-    return value.toString();
+
+    if (value is DateTime) {
+      return _formatMonthDay(value);
+    }
+
+    final text = value.toString().trim();
+    if (text.isEmpty) return '';
+
+    final parsed = DateTime.tryParse(text);
+    if (parsed != null) {
+      return _formatMonthDay(parsed);
+    }
+
+    return text;
   }
 
   IconData _insightIconByIndex(int index) {
@@ -768,6 +781,9 @@ class InsightsViewModel extends ChangeNotifier {
     }
     if (_monthlyListener != null) {
       _insightsRepository.monthlyNotifier.removeListener(_monthlyListener!);
+    }
+    if (_monthlyListListener != null) {
+      _insightsRepository.monthlyListNotifier.removeListener(_monthlyListListener!);
     }
     super.dispose();
   }

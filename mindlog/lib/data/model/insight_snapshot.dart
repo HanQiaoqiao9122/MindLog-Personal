@@ -16,19 +16,12 @@ class EmotionPoint {
   factory EmotionPoint.fromJson(Map<String, dynamic> json) {
     return EmotionPoint(
       date: _parseDate(json['date']),
-      moodCode: json['mood_code'] as String?,
       emoji: json['emoji'] as String?,
-      label: json['label'] as String?,
     );
   }
 
   Map<String, dynamic> toJson() {
-    return {
-      'date': date?.toIso8601String().split('T').first,
-      'mood_code': moodCode,
-      'emoji': emoji,
-      'label': label,
-    };
+    return {'date': date?.toIso8601String().split('T').first, 'emoji': emoji};
   }
 }
 
@@ -41,7 +34,7 @@ class InsightSnapshot {
 
   // last_7_days
   final int? last7DaysCount;
-  final List<String> last7DaysEmotions;
+  final List<EmotionPoint> last7DaysEmotions;
 
   // shared AI blocks
   final String? overallMoodWord; // e.g. "Calmer"
@@ -76,9 +69,14 @@ class InsightSnapshot {
     return null;
   }
 
-  static List<String> _parseEmotions(dynamic v) {
+  static List<EmotionPoint> _parseEmotions(dynamic v) {
     if (v is! List) return const [];
-    return v.map((e) => e.toString()).toList();
+    return v.map((e) {
+      if (e is Map) {
+        return EmotionPoint.fromJson(Map<String, dynamic>.from(e));
+      }
+      return const EmotionPoint();
+    }).toList();
   }
 
   static List<String> _parseStringList(dynamic v) {

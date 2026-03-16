@@ -10,6 +10,9 @@ class InsightsRepository {
 
   final ValueNotifier<InsightSnapshot?> weeklyNotifier = ValueNotifier(null);
   final ValueNotifier<MonthlyInsight?> monthlyNotifier = ValueNotifier(null);
+  final ValueNotifier<List<MonthlyInsight>> monthlyListNotifier = ValueNotifier(
+    [],
+  );
   final ValueNotifier<bool> isLoading = ValueNotifier(false);
 
   InsightsRepository({
@@ -19,9 +22,13 @@ class InsightsRepository {
        _monthlyRemote = monthlyRemote ?? MonthlyInsightsRemoteDataSource();
 
   Future<void> loadAll() async {
+    if (isLoading.value) return;
+
     isLoading.value = true;
     try {
-      await Future.wait([loadWeekly(), loadMonthly()]);
+      await Future.wait([loadWeekly(), loadMonthly(), loadMonthlyList()]);
+    } catch (e) {
+      debugPrint('InsightsRepository loadAll Error: $e');
     } finally {
       isLoading.value = false;
     }
@@ -32,14 +39,22 @@ class InsightsRepository {
     weeklyNotifier.value = data;
   }
 
+  /// 获取/生成最新的月度报告
   Future<void> loadMonthly() async {
     final data = await _monthlyRemote.fetchLatestMonthly();
     monthlyNotifier.value = data;
   }
 
+  /// 获取历史列表
+  Future<void> loadMonthlyList() async {
+    final list = await _monthlyRemote.fetchAllMonthlyInsights();
+    monthlyListNotifier.value = list;
+  }
+
   void dispose() {
     weeklyNotifier.dispose();
     monthlyNotifier.dispose();
+    monthlyListNotifier.dispose();
     isLoading.dispose();
   }
 }

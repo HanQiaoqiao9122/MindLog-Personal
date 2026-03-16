@@ -56,8 +56,12 @@ serve(async (req) => {
   const entryDate = record?.entry_date;
   const userId = record?.user_id;
 
+  // --- 【新增：前置调试日志与严格拦截】 ---
+  console.log(`[Webhook Triggered] diaryId: ${diaryId}, userId: ${userId}, status: ${currentStatus}`);
+
   if (!diaryId || !entryDate || !userId) {
-    return json({ error: "Missing required record identifiers" }, 400);
+    console.error(`[Fatal Error] Missing identifiers: diaryId=${diaryId}, entryDate=${entryDate}, userId=${userId}`);
+    return json({ error: "Missing required record identifiers", detail: { diaryId, userId, entryDate } }, 400);
   }
 
   // 3. 状态过滤：仅处理初次草稿或请求重新生成的状态
@@ -143,14 +147,14 @@ serve(async (req) => {
     const structuredData = JSON.parse(rawAiContent);
 
     // 8. 唯一的回填动作：调用数据库 RPC
-    // 该 RPC 会自动处理：status 改为 need_review、ai_count + 1、写入 diary_ai_generations 快照
+    console.log(`[Database RPC] Calling complete_ai_generation for userId: ${userId}`);
     const { data: rpcData, error: rpcError } = await supabase.rpc(
       'complete_ai_generation',
       {
         p_entry_date: entryDate,
         p_title: structuredData.title || "Untitled Entry",
         p_generated_body: structuredData.summary || "",
-        p_user_id: userId,
+        p_user_id: userId, // 显式匹配数据库参数名
         p_used_preference: prefs || null,
         p_structured_patch: structuredData 
       }
@@ -160,6 +164,32 @@ serve(async (req) => {
       console.error("RPC Failure:", rpcError.message);
       throw rpcError;
     }
+
+    // 9. 调用 OpenAI 将日记转为向量
+    const embeddingResponse = await fetch("https://api.openai.com/v1/embeddings", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${OPENAI_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "text-embedding-3-small",
+        input: structuredData.summary
+      }),
+    });
+
+    const embeddingData = await embeddingResponse.json();
+    const [{ embedding }] = embeddingData.data;
+
+    // 10. 存入向量表
+    await supabase
+      .from('diary_embeddings')
+      .upsert({
+        diary_id: diaryId,
+        user_id: userId,
+        embedding: embedding,
+        content_snapshot: structuredData.summary
+      }, { onConflict: 'diary_id' });
 
     return json({ ok: true, diaryId, status: "need_review", rpcData });
 

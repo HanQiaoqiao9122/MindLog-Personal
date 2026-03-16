@@ -14,6 +14,10 @@ class InsightsWeeklyEmotion extends StatelessWidget {
   Widget build(BuildContext context) {
     final vm = viewModel;
     final points = vm.weeklyEmotionPoints;
+    debugPrint('weeklyEmotionPoints = ${points.length}');
+for (final p in points) {
+  debugPrint('${p.date} ${p.emoji} ${p.level}');
+}
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

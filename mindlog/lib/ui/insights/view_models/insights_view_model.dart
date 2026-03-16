@@ -260,13 +260,18 @@ class InsightsViewModel extends ChangeNotifier {
     if (snapshot == null) {
       _totalEntries = 0;
       _recentEntries = 0;
-      _weeklyEmotionPoints = _buildEmptyWeeklyEmotionPoints();
+      _weeklyEmotionPoints = const [];
       return;
     }
 
     _totalEntries = snapshot.totalEntries ?? 0;
-    _recentEntries = snapshot.last7DaysCount ?? 0;
+    _recentEntries = snapshot.last7DaysCount ?? snapshot.last7DaysEmotions.length;
     _weeklyEmotionPoints = _buildWeeklyEmotionPointsFromSnapshot(snapshot);
+
+    debugPrint('weeklyEmotionPoints = ${_weeklyEmotionPoints.length}');
+    for (final p in _weeklyEmotionPoints) {
+      debugPrint('${p.date} ${p.emoji} ${p.level}');
+    }
   }
 
   void switchTab(InsightsTab tab) {
@@ -275,12 +280,15 @@ class InsightsViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<WeeklyEmotionPoint> _buildEmptyWeeklyEmotionPoints() {
-    final endDay = _dateOnly(DateTime.now().subtract(const Duration(days: 1)));
-    final startDay = _shiftDate(endDay, -6);
+  WeeklyEmotionPoint _toWeeklyEmotionPoint(EmotionPoint emotion) {
+    final day = _dateOnly(emotion.date!);
 
-    return List<WeeklyEmotionPoint>.generate(7, (i) {
-      final day = _shiftDate(startDay, i);
+    final storedValue =
+        emotion.moodCode?.trim().isNotEmpty == true
+            ? emotion.moodCode!.trim()
+            : emotion.emoji?.trim();
+
+    if (storedValue == null || storedValue.isEmpty) {
       return WeeklyEmotionPoint(
         date: day,
         dayLabel: _dayLabel(day),
@@ -288,75 +296,31 @@ class InsightsViewModel extends ChangeNotifier {
         emoji: null,
         level: null,
       );
-    });
-  }
+    }
 
-WeeklyEmotionPoint _toWeeklyEmotionPoint({
-  required DateTime day,
-  EmotionPoint? emotion,
-}) {
-  final storedValue =
-      emotion?.moodCode?.trim().isNotEmpty == true
-          ? emotion!.moodCode!.trim()
-          : emotion?.emoji?.trim();
+    final mood = MoodX.fromStoredValue(storedValue);
 
-  if (storedValue == null || storedValue.isEmpty) {
     return WeeklyEmotionPoint(
       date: day,
       dayLabel: _dayLabel(day),
       dateLabel: '${day.day}',
-      emoji: null,
-      level: null,
+      emoji: mood.emoji,
+      level: mood.weight,
     );
   }
 
-  final mood = MoodX.fromStoredValue(storedValue);
+  List<WeeklyEmotionPoint> _buildWeeklyEmotionPointsFromSnapshot(
+    InsightSnapshot snapshot,
+  ) {
+    final emotions = snapshot.last7DaysEmotions
+        .where((e) => e.date != null)
+        .toList()
+      ..sort((a, b) => a.date!.compareTo(b.date!));
 
-  return WeeklyEmotionPoint(
-    date: day,
-    dayLabel: _dayLabel(day),
-    dateLabel: '${day.day}',
-    emoji: mood.emoji,
-    level: mood.weight,
-  );
-}
-
-List<WeeklyEmotionPoint> _buildWeeklyEmotionPointsFromSnapshot(
-  InsightSnapshot snapshot,
-) {
-  final endDay = _dateOnly(DateTime.now().subtract(const Duration(days: 1)));
-  final startDay = _shiftDate(endDay, -6);
-
-  final emotionByDay = <DateTime, EmotionPoint>{};
-
-  for (final item in snapshot.last7DaysEmotions) {
-    final d = item.date;
-    if (d == null) continue;
-    emotionByDay[_dateOnly(d)] = item;
+    return emotions.map(_toWeeklyEmotionPoint).toList();
   }
-
-  final List<WeeklyEmotionPoint> result = [];
-
-  for (int i = 0; i < 7; i++) {
-    final day = _shiftDate(startDay, i);
-    final emotion = emotionByDay[day];
-
-    result.add(
-      _toWeeklyEmotionPoint(
-        day: day,
-        emotion: emotion,
-      ),
-    );
-  }
-
-  return result;
-}
 
   DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
-
-  DateTime _shiftDate(DateTime base, int days) {
-    return DateTime(base.year, base.month, base.day + days);
-  }
 
   String _dayLabel(DateTime d) {
     switch (d.weekday) {
@@ -399,19 +363,10 @@ List<WeeklyEmotionPoint> _buildWeeklyEmotionPointsFromSnapshot(
   String get weeklyHighlightLabel => 'BEST PERIOD';
 
   String get weeklyHighlightDateRange {
-    final snapshot = _weeklySnapshot;
+    final points = _weeklyEmotionPoints.where((p) => p.hasData).toList();
+    if (points.isEmpty) return '';
 
-    if (snapshot?.startDate != null && snapshot?.endDate != null) {
-      return '${_formatMonthDay(snapshot!.startDate!)} – ${_formatMonthDay(snapshot.endDate!)}';
-    }
-
-    final pointsWithEmoji = _weeklyEmotionPoints
-        .where((p) => p.emoji != null && p.emoji!.isNotEmpty)
-        .toList();
-
-    if (pointsWithEmoji.isEmpty) return '';
-
-    return '${_formatMonthDay(pointsWithEmoji.first.date)} – ${_formatMonthDay(pointsWithEmoji.last.date)}';
+    return '${_formatMonthDay(points.first.date)} – ${_formatMonthDay(points.last.date)}';
   }
 
   String get weeklyHighlightDescription {

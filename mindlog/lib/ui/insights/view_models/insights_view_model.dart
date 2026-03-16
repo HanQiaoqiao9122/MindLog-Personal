@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:mindlog/data/repositories/insights_repository.dart';
 
-import '../../../data/model/diary_entry.dart';
 import '../../../data/model/insight_snapshot.dart';
 import '../../../data/model/monthly_insight.dart';
-import '../../../data/repositories/diary_repository.dart';
 import '../../core/models/mood.dart';
 
 enum InsightsTab { weekly, monthly }
@@ -158,14 +156,11 @@ class MonthlyDetailData {
 }
 
 class InsightsViewModel extends ChangeNotifier {
-  final IDiaryRepository _diaryRepository;
   final InsightsRepository _insightsRepository;
 
   InsightsViewModel({
-    required IDiaryRepository diaryRepository,
     required InsightsRepository insightsRepository,
-  })  : _diaryRepository = diaryRepository,
-        _insightsRepository = insightsRepository;
+  }) : _insightsRepository = insightsRepository;
 
   InsightsTab _selectedTab = InsightsTab.weekly;
 
@@ -180,7 +175,6 @@ class InsightsViewModel extends ChangeNotifier {
   InsightSnapshot? _weeklySnapshot;
   MonthlyInsight? _monthlySnapshot;
 
-  VoidCallback? _entriesListener;
   VoidCallback? _weeklyListener;
   VoidCallback? _monthlyListener;
 
@@ -206,13 +200,8 @@ class InsightsViewModel extends ChangeNotifier {
     _isInitialized = true;
 
     _isLoading = true;
+    _errorMessage = null;
     notifyListeners();
-
-    _entriesListener = () {
-      final diaryEntries = _diaryRepository.entriesNotifier.value;
-      _applyEntries(diaryEntries);
-      notifyListeners();
-    };
 
     _weeklyListener = () {
       _weeklySnapshot = _insightsRepository.weeklyNotifier.value;
@@ -225,14 +214,10 @@ class InsightsViewModel extends ChangeNotifier {
       notifyListeners();
     };
 
-    _diaryRepository.entriesNotifier.addListener(_entriesListener!);
     _insightsRepository.weeklyNotifier.addListener(_weeklyListener!);
     _insightsRepository.monthlyNotifier.addListener(_monthlyListener!);
 
     try {
-      final entries = await _diaryRepository.fetchEntries();
-      _applyEntries(entries);
-
       await _insightsRepository.loadAll();
 
       _weeklySnapshot = _insightsRepository.weeklyNotifier.value;
@@ -255,9 +240,6 @@ class InsightsViewModel extends ChangeNotifier {
       _isLoading = true;
       notifyListeners();
 
-      final entries = await _diaryRepository.fetchEntries();
-      _applyEntries(entries);
-
       await _insightsRepository.loadAll();
 
       _weeklySnapshot = _insightsRepository.weeklyNotifier.value;
@@ -274,23 +256,13 @@ class InsightsViewModel extends ChangeNotifier {
     }
   }
 
-  void _applyEntries(List<DiaryEntry> entries) {
-    if (_weeklySnapshot == null) {
-      _recentEntries = _countRecentEntriesFromEntries(entries);
-      _weeklyEmotionPoints = _buildWeeklyEmotionPointsFromEntries(entries);
-    }
-
-    debugPrint('recentEntries = $_recentEntries');
-    debugPrint('weekly points length = ${_weeklyEmotionPoints.length}');
-    for (final p in _weeklyEmotionPoints) {
-      debugPrint(
-        'point -> ${p.dayLabel} ${p.dateLabel}, emoji=${p.emoji}, level=${p.level}',
-      );
-    }
-  }
-
   void _applyWeeklySnapshot(InsightSnapshot? snapshot) {
-    if (snapshot == null) return;
+    if (snapshot == null) {
+      _totalEntries = 0;
+      _recentEntries = 0;
+      _weeklyEmotionPoints = _buildEmptyWeeklyEmotionPoints();
+      return;
+    }
 
     _totalEntries = snapshot.totalEntries ?? 0;
     _recentEntries = snapshot.last7DaysCount ?? 0;
@@ -303,60 +275,20 @@ class InsightsViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  int _countRecentEntriesFromEntries(List<DiaryEntry> entries) {
+  List<WeeklyEmotionPoint> _buildEmptyWeeklyEmotionPoints() {
     final endDay = _dateOnly(DateTime.now().subtract(const Duration(days: 1)));
     final startDay = _shiftDate(endDay, -6);
 
-    return entries.where((entry) {
-      final d = _dateOnly(entry.entryDate);
-      return !d.isBefore(startDay) && !d.isAfter(endDay);
-    }).length;
-  }
-
-  List<WeeklyEmotionPoint> _buildWeeklyEmotionPointsFromEntries(
-    List<DiaryEntry> entries,
-  ) {
-    final endDay = _dateOnly(DateTime.now().subtract(const Duration(days: 1)));
-    final startDay = _shiftDate(endDay, -6);
-
-    final Map<DateTime, DiaryEntry> entryByDay = {
-      for (final entry in entries) _dateOnly(entry.entryDate): entry,
-    };
-
-    final List<WeeklyEmotionPoint> result = [];
-
-    for (int i = 0; i < 7; i++) {
+    return List<WeeklyEmotionPoint>.generate(7, (i) {
       final day = _shiftDate(startDay, i);
-      final entry = entryByDay[day];
-      final storedValue = entry?.emoji.trim();
-
-      if (entry == null || storedValue == null || storedValue.isEmpty) {
-        result.add(
-          WeeklyEmotionPoint(
-            date: day,
-            dayLabel: _dayLabel(day),
-            dateLabel: '${day.day}',
-            emoji: null,
-            level: null,
-          ),
-        );
-        continue;
-      }
-
-      final mood = MoodX.fromStoredValue(storedValue);
-
-      result.add(
-        WeeklyEmotionPoint(
-          date: day,
-          dayLabel: _dayLabel(day),
-          dateLabel: '${day.day}',
-          emoji: mood.emoji,
-          level: mood.weight,
-        ),
+      return WeeklyEmotionPoint(
+        date: day,
+        dayLabel: _dayLabel(day),
+        dateLabel: '${day.day}',
+        emoji: null,
+        level: null,
       );
-    }
-
-    return result;
+    });
   }
 
   List<WeeklyEmotionPoint> _buildWeeklyEmotionPointsFromSnapshot(
@@ -446,15 +378,26 @@ class InsightsViewModel extends ChangeNotifier {
 
   String get overallMoodTitle => 'Overall Mood';
 
-  String get overallMoodDescription =>
-      (_weeklySnapshot?.overallMoodWord ?? '') +
-      ' - ' +
-      (_weeklySnapshot?.overallMoodText ?? '');
+  String get overallMoodDescription {
+    final word = _weeklySnapshot?.overallMoodWord?.trim() ?? '';
+    final text = _weeklySnapshot?.overallMoodText?.trim() ?? '';
+
+    if (word.isEmpty && text.isEmpty) return '';
+    if (word.isEmpty) return text;
+    if (text.isEmpty) return word;
+    return '$word - $text';
+  }
 
   String get weeklyHighlightTitle => '7-DAY HIGHLIGHT';
   String get weeklyHighlightLabel => 'BEST PERIOD';
 
   String get weeklyHighlightDateRange {
+    final snapshot = _weeklySnapshot;
+
+    if (snapshot?.startDate != null && snapshot?.endDate != null) {
+      return '${_formatMonthDay(snapshot!.startDate!)} – ${_formatMonthDay(snapshot.endDate!)}';
+    }
+
     final pointsWithEmoji = _weeklyEmotionPoints
         .where((p) => p.emoji != null && p.emoji!.isNotEmpty)
         .toList();
@@ -467,7 +410,7 @@ class InsightsViewModel extends ChangeNotifier {
   String get weeklyHighlightDescription {
     final text = _weeklySnapshot?.bestPeriodSummary?.trim();
     if (text != null && text.isNotEmpty) return text;
-    return 'This section shows the emoji and date from your weekly emotion trend.';
+    return 'This section shows the strongest emotional period in your last 7 days.';
   }
 
   List<WeeklyHighlightChip> get weeklyHighlightChips {
@@ -491,18 +434,7 @@ class InsightsViewModel extends ChangeNotifier {
       return const [
         InsightItem(
           icon: Icons.favorite_border_rounded,
-          text:
-              'Your entries show a strong pattern of growth mindset, especially when facing challenges.',
-        ),
-        InsightItem(
-          icon: Icons.trending_up_rounded,
-          text:
-              'You tend to reflect more during weekday evenings, which aligns with better emotional processing.',
-        ),
-        InsightItem(
-          icon: Icons.auto_awesome_outlined,
-          text:
-              'Walking and nature activities consistently correlate with improved mood in your reflections.',
+          text: 'No weekly insights available yet.',
         ),
       ];
     }
@@ -525,18 +457,7 @@ class InsightsViewModel extends ChangeNotifier {
       return const [
         SuggestionItem(
           index: 1,
-          text:
-              'Consider scheduling regular nature walks to maintain emotional balance.',
-        ),
-        SuggestionItem(
-          index: 2,
-          text:
-              'Continue your evening reflection practice — it\'s working well for you.',
-        ),
-        SuggestionItem(
-          index: 3,
-          text:
-              'When feeling stuck, try taking a short break or changing your environment.',
+          text: 'No suggestions available yet.',
         ),
       ];
     }
@@ -842,9 +763,6 @@ class InsightsViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
-    if (_entriesListener != null) {
-      _diaryRepository.entriesNotifier.removeListener(_entriesListener!);
-    }
     if (_weeklyListener != null) {
       _insightsRepository.weeklyNotifier.removeListener(_weeklyListener!);
     }

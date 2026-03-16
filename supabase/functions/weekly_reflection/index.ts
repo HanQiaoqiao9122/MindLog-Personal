@@ -46,6 +46,24 @@ serve(async (req) => {
     }).join("\n---\n");
 
     // 3. AI 分析
+    // --- 1. 生成对齐的日期序列 (确保包含 7 天) ---
+    const start = new Date(startDate);
+    const dailyMap: Record<string, string | null> = {};
+
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(start);
+      d.setDate(d.getDate() + i);
+      const dateStr = d.toISOString().split('T')[0];
+      dailyMap[dateStr] = null; // 默认初始化为 null
+    }
+      // --- 2. 用实际日记数据填充 ---
+    entries.forEach(e => {
+      if (dailyMap.hasOwnProperty(e.entry_date)) {
+        dailyMap[e.entry_date] = e.emoji;
+      }
+    });
+
+
     const aiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { "Authorization": `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" },
@@ -72,7 +90,7 @@ serve(async (req) => {
         end_date: endDate,
         total_entries: entries.length,
         last_7_days_count: entries.length,
-        last_7_days_emotions: entries.map(e => e.emoji),
+        last_7_days_emotions: dailyMap, 
         overall_mood_word: reflection.mood_word,
         overall_mood_text: reflection.mood_desc,
         best_period_summary: reflection.weekly_summary,

@@ -19,6 +19,7 @@ serve(async (req) => {
     const userId = body.user_id;
     const startDate = body.start_date;
     const endDate = body.end_date;
+    const lastDiaryUpdatedAt = body.last_diary_updated_at; 
 
     if (!userId || !startDate || !endDate) {
       console.error("Validation failed: Missing fields", { userId, startDate, endDate });
@@ -91,6 +92,7 @@ for (let i = 0; i < 7; i++) {
         user_id: userId, // 确保这里不是 null
         start_date: startDate,
         end_date: endDate,
+        last_diary_updated_at: lastDiaryUpdatedAt, 
         total_entries: entries.length,
         last_7_days_count: entries.length,
         last_7_days_emotions: alignedEmotions, 

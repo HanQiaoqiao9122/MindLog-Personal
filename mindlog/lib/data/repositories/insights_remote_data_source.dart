@@ -43,8 +43,8 @@ class InsightsRemoteDataSource {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
 
-    final startDate = today.subtract(const Duration(days: 6));
-    final endDate = today.subtract(const Duration(days: 1));
+    final startDate = DateTime(today.year, today.month, today.day - 7);
+    final endDate = DateTime(today.year, today.month, today.day - 1);
 
     debugPrint(
       'RANGE_FROM_FUNCTION = ${_dateOnly(startDate)} ~ ${_dateOnly(endDate)}',

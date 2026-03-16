@@ -36,7 +36,17 @@ serve(async (req) => {
       .order('entry_date', { ascending: true });
 
     if (dbError) throw dbError;
+    // --- 新增：在此处查询该用户的总日记数 ---
+    const { count: totalCount, error: countError } = await supabase
+      .from('diaries')
+      .select('*', { count: 'exact', head: true }) 
+      .eq('user_id', userId);
 
+    if (countError) {
+      console.error("Count Total Entries Error:", countError.message);
+      // 这里可以选择 throw 或者给个默认值 0，建议 throw 以保数据准确
+      throw countError;
+    }
     if (!entries || entries.length === 0) {
       return json({ ok: true, skipped: true, reason: "No entries found for this range" });
     }
@@ -110,7 +120,7 @@ for (let i = 0; i < 7; i++) {
         start_date: startDate,
         end_date: endDate,
         last_diary_updated_at: lastDiaryUpdatedAt, 
-        total_entries: entries.length,
+        total_entries: totalCount ?? 0, 
         last_7_days_count: entries.length,
         last_7_days_emotions: alignedEmotions, 
         overall_mood_word: reflection.mood_word,

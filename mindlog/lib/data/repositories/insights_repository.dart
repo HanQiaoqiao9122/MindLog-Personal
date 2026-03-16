@@ -21,12 +21,14 @@ class InsightsRepository {
   }) : _weeklyRemote = weeklyRemote ?? InsightsRemoteDataSource(),
        _monthlyRemote = monthlyRemote ?? MonthlyInsightsRemoteDataSource();
 
+  /// 页面加载时的统一入口
   Future<void> loadAll() async {
     if (isLoading.value) return;
 
     isLoading.value = true;
     try {
-      await Future.wait([loadWeekly(), loadMonthly(), loadMonthlyList()]);
+      // 同时加载周报同步和历史月报同步
+      await Future.wait([loadWeekly(), syncAndLoadMonthlyHistory()]);
     } catch (e) {
       debugPrint('InsightsRepository loadAll Error: $e');
     } finally {
@@ -39,18 +41,21 @@ class InsightsRepository {
     weeklyNotifier.value = data;
   }
 
-  /// 获取/生成最新的月度报告
-  Future<void> loadMonthly() async {
-    final data = await _monthlyRemote.fetchLatestMonthly();
-    monthlyNotifier.value = data;
-  }
+  /// 核心逻辑：同步并更新 UI 列表
+  Future<void> syncAndLoadMonthlyHistory() async {
+    // 调用 DataSource 执行扫描补全逻辑
+    final list = await _monthlyRemote.fetchAndSyncAllInsights();
 
-  /// 获取历史列表
-  Future<void> loadMonthlyList() async {
-    final list = await _monthlyRemote.fetchAllMonthlyInsights();
+    // 更新历史列表数据源
     monthlyListNotifier.value = list;
+
+    // 更新“最新一月”的数据源（通常是列表中的第一项）
+    if (list.isNotEmpty) {
+      monthlyNotifier.value = list.first;
+    }
   }
 
+  // 释放资源
   void dispose() {
     weeklyNotifier.dispose();
     monthlyNotifier.dispose();

@@ -1,11 +1,8 @@
 class EmotionPoint {
   final DateTime? date;
-  final String?
-  moodCode; // HAPPY / GOOD / NEUTRAL / SAD / DISTRESSED / ANGRY / TIRED
-  final String? emoji; // 😊 / 🙂 / 😐 / ☹️ / 😟 / 😡 / 😴
-  final String? label; // happy / good / neutral / ...
+  final String? emoji;
 
-  const EmotionPoint({this.date, this.moodCode, this.emoji, this.label});
+  const EmotionPoint({this.date, this.emoji});
 
   static DateTime? _parseDate(dynamic v) {
     if (v is String) return DateTime.tryParse(v);
@@ -29,24 +26,18 @@ class InsightSnapshot {
   final String id;
   final DateTime? startDate;
   final DateTime? endDate;
-
   final int? totalEntries;
-
-  // last_7_days
   final int? last7DaysCount;
   final List<EmotionPoint> last7DaysEmotions;
-
-  // shared AI blocks
-  final String? overallMoodWord; // e.g. "Calmer"
-  final String?
-  overallMoodText; // e.g. "You seemed more emotionally stable this week."
-  final List<String> keyInsights; // AI may generate 1-3 insights
-  final List<String> aiSuggestions; // AI may generate 1-3 suggestions
-
-  // 7-day highlight / best period card
+  final String? overallMoodWord;
+  final String? overallMoodText;
+  final List<String> keyInsights;
+  final List<String> aiSuggestions;
   final String? bestPeriodSummary;
-
   final DateTime createdAt;
+
+  // 用于校验日记内容是否发生过变更的版本指纹
+  final DateTime? lastDiaryUpdatedAt;
 
   const InsightSnapshot({
     required this.id,
@@ -61,6 +52,7 @@ class InsightSnapshot {
     this.keyInsights = const [],
     this.aiSuggestions = const [],
     this.bestPeriodSummary,
+    this.lastDiaryUpdatedAt,
   });
 
   static DateTime? _parseDate(dynamic v) {
@@ -72,9 +64,7 @@ class InsightSnapshot {
   static List<EmotionPoint> _parseEmotions(dynamic v) {
     if (v is! List) return const [];
     return v.map((e) {
-      if (e is Map) {
-        return EmotionPoint.fromJson(Map<String, dynamic>.from(e));
-      }
+      if (e is Map) return EmotionPoint.fromJson(Map<String, dynamic>.from(e));
       return const EmotionPoint();
     }).toList();
   }
@@ -98,6 +88,7 @@ class InsightSnapshot {
       aiSuggestions: _parseStringList(json['ai_suggestions']),
       bestPeriodSummary: json['best_period_summary'] as String?,
       createdAt: _parseDate(json['created_at']) ?? DateTime.now(),
+      lastDiaryUpdatedAt: _parseDate(json['last_diary_updated_at']),
     );
   }
 }

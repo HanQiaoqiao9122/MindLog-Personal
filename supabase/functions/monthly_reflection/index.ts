@@ -56,12 +56,17 @@ serve(async (req) => {
         messages: [
           {
             role: "system",
-            content: `You are a life data analyst. Based on the diary entries, output ONLY JSON with these keys:
-            - highlights: Array of {emoji, date, title, summary} moments.
-            - reflections: Array of {title, content} for insights.
-            - top_events: Array of {topic, count} for common themes.
+            content: `You are a distinguished Senior Psychotherapist and Life Data Analyst. 
+    Analyze the month's diary entries and output ONLY JSON.
+            - highlights: Array of 1-3 items (Top moments). Each {emoji, date, title, summary}.
+            - deep_reflections: Array of 1-3 items (Key insights). Each {title, content}.
+            - top_events: Array of 1-3 items (Most frequent themes). Each {topic, count}.
             - monthly_patterns: A one-paragraph summary.
-            IMPORTANT: Ensure no fields are null. Use empty strings or arrays if no data.`
+            
+            RULES:
+            1. If there are many entries, select ONLY the top 3 most significant/frequent ones.
+            2. If there is at least one entry, you MUST provide at least 1 item for each array.
+            3. Do not exceed 3 items per array.`
           },
           { role: "user", content: `Analyze my month from ${startDateStr} to ${endDateStr}:\n${diaryContent}` }
         ],
@@ -72,11 +77,21 @@ serve(async (req) => {
     const aiResultRaw = await aiResponse.json();
     const reflection = JSON.parse(aiResultRaw.choices[0].message.content);
 
-    // --- 🛡️ 结果防御性处理 (解决 Flutter Null 报错的关键) ---
-    const safeTopEvents = (reflection.top_events || []).map((e: any) => ({
-      topic: String(e.topic ?? "其他"),
-      count: Number(e.count ?? 0)
-    }));
+    // --- 数量控制与防御性处理 ---
+    
+    // 确保 highlights 为 1-3 条
+    const safeHighlights = (reflection.highlights || []).slice(0, 3);
+
+    // 确保 reflections 为 1-3 条
+    const safeReflections = (reflection.deep_reflections || []).slice(0, 3);
+
+    // 确保 top_events 为 1-3 条
+    const safeTopEvents = (reflection.top_events || [])
+      .slice(0, 3)
+      .map((e: any) => ({
+        topic: String(e.topic ?? "其他"),
+        count: Number(e.count ?? 0)
+      }));
 
     // 6. 存入 monthly_insights 表
     const { data: result, error: upsertError } = await supabase
@@ -85,12 +100,12 @@ serve(async (req) => {
         user_id: user_id,
         month_year: startDateStr,
         total_entries: entries.length,
-        avg_sentiment: emotionStats.avg_sentiment, // 维持你原来的数值逻辑
+        avg_sentiment: emotionStats.avg_sentiment,
         frequent_emotions: emotionStats.frequent_emotions || [],
         unique_emotion_count: emotionStats.unique_emotion_count || 0,
-        highlights: reflection.highlights || [],
-        deep_reflections: reflection.reflections || [],
-        top_events: safeTopEvents, // 使用处理过的安全数组
+        highlights: safeHighlights,
+        deep_reflections: safeReflections,
+        top_events: safeTopEvents,
         monthly_patterns: reflection.monthly_patterns || "",
         created_at: new Date().toISOString()
       }, { onConflict: 'user_id, month_year' }) 

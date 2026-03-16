@@ -74,7 +74,22 @@ for (let i = 0; i < 7; i++) {
       body: JSON.stringify({
         model: "gpt-4o",
         messages: [
-          { role: "system", content: "Return ONLY JSON: {mood_word, mood_desc, weekly_summary, insights:[], suggestions:[]}" },
+          { role: "system", content: `You are a distinguished Senior Psychotherapist and Life Data Analyst. 
+  Analyze the user's diary entries to provide deep, empathetic psychological insights.
+  
+  Return ONLY a JSON object: 
+  {
+    "mood_word": "A sophisticated term",
+    "mood_desc": "A poetic description",
+    "weekly_summary": "A synthesis of the week",
+    "key_insights": ["Insight 1", "Insight 2", "Insight 3"],
+    "ai_suggestions": ["Advice 1", "Advice 2", "Advice 3"]
+  }
+
+  RULES:
+  1. Language: English.
+  2. Quantity: Provide 1 to 3 items for 'key_insights' and 'ai_suggestions'.
+  3. Depth: Focus on underlying patterns and psychological growth.`  },
           { role: "user", content: diaryText }
         ],
         response_format: { type: "json_object" }
@@ -83,6 +98,8 @@ for (let i = 0; i < 7; i++) {
 
     const aiResult = await aiResponse.json();
     const reflection = JSON.parse(aiResult.choices[0].message.content);
+    const finalInsights = (reflection.key_insights || []).slice(0, 3);
+    const finalSuggestions = (reflection.ai_suggestions || []).slice(0, 3); 
 
     // 4. 回填数据库
     console.log(`Attempting upsert for user: ${userId}`);
@@ -99,8 +116,8 @@ for (let i = 0; i < 7; i++) {
         overall_mood_word: reflection.mood_word,
         overall_mood_text: reflection.mood_desc,
         best_period_summary: reflection.weekly_summary,
-        key_insights: reflection.insights,
-        ai_suggestions: reflection.suggestions
+        key_insights: finalInsights,      
+        ai_suggestions: finalSuggestions 
       }, { onConflict: 'user_id, start_date, end_date' })
       .select()
       .single();

@@ -47,21 +47,24 @@ serve(async (req) => {
 
     // 3. AI 分析
     // --- 1. 生成对齐的日期序列 (确保包含 7 天) ---
-    const start = new Date(startDate);
-    const dailyMap: Record<string, string | null> = {};
+  // --- 修改后的回填逻辑 ---
+const start = new Date(startDate);
+const alignedEmotions = [];
 
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(start);
-      d.setDate(d.getDate() + i);
-      const dateStr = d.toISOString().split('T')[0];
-      dailyMap[dateStr] = null; // 默认初始化为 null
-    }
-      // --- 2. 用实际日记数据填充 ---
-    entries.forEach(e => {
-      if (dailyMap.hasOwnProperty(e.entry_date)) {
-        dailyMap[e.entry_date] = e.emoji;
-      }
-    });
+for (let i = 0; i < 7; i++) {
+  const d = new Date(start);
+  d.setDate(d.getDate() + i);
+  const dateStr = d.toISOString().split('T')[0];
+  
+  // 查找当天是否有日记
+  const entry = entries.find(e => e.entry_date === dateStr);
+  
+  // 构建符合 EmotionPoint.fromJson 预期的对象
+  alignedEmotions.push({
+    date: dateStr,
+    emoji: entry ? entry.emoji : null,
+  });
+}
 
 
     const aiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -90,7 +93,7 @@ serve(async (req) => {
         end_date: endDate,
         total_entries: entries.length,
         last_7_days_count: entries.length,
-        last_7_days_emotions: dailyMap, 
+        last_7_days_emotions: alignedEmotions, 
         overall_mood_word: reflection.mood_word,
         overall_mood_text: reflection.mood_desc,
         best_period_summary: reflection.weekly_summary,

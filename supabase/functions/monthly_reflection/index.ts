@@ -13,18 +13,18 @@ serve(async (req) => {
   const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
 
   try {
-    const { user_id, month_year } = await req.json(); // month_year 格式: "2026-02-01"
+    const { user_id, month_year } = await req.json(); // 格式: "2026-02-01"
 
     if (!user_id || !month_year) return json({ error: "Missing parameters" }, 400);
 
-    // 计算月度日期范围
+    // 1. 计算月度日期范围
     const start = new Date(month_year);
-    const end = new Date(start.getFullYear(), start.getUTCMonth() + 1, 0); // 获取当月最后一天
+    const end = new Date(start.getFullYear(), start.getMonth() + 1, 0); 
     
     const startDateStr = start.toISOString().split('T')[0];
     const endDateStr = end.toISOString().split('T')[0];
 
-    // 1. 获取日记 (优先取 final_body)
+    // 2. 获取该月所有日记
     const { data: entries, error: dbError } = await supabase
       .from('diaries')
       .select('entry_date, title, generated_body, final_body, emoji')
@@ -34,31 +34,34 @@ serve(async (req) => {
       .order('entry_date', { ascending: true });
 
     if (dbError) throw dbError;
-    if (!entries || entries.length === 0) return json({ ok: true, skipped: true, reason: "No entries" });
+    if (!entries || entries.length === 0) {
+      return json({ ok: true, skipped: true, reason: "No entries for this month" });
+    }
 
-    // 2. 执行情感统计 (非 AI 部分)
+    // 3. 执行情感统计 (维持你原来的逻辑)
     const emotionStats = analyzeEmotions(entries);
 
-    // 3. 准备 AI 上下文
+    // 4. 准备 AI 上下文
     const diaryContent = entries.map(e => {
-      const body = e.final_body || e.generated_body;
+      const body = e.final_body || e.generated_body || "无内容";
       return `[${e.entry_date}] Emoji:${e.emoji}, Title:${e.title}, Content:${body}`;
     }).join("\n---\n");
 
-    // 4. 调用 GPT-4o-mini 生成总结
+    // 5. 调用 GPT-4o-mini 生成深度总结
     const aiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { "Authorization": `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "gpt-4o-mini", // 使用更具性价比的模型
+        model: "gpt-4o-mini",
         messages: [
           {
             role: "system",
-            content: `You are a life data analyst. Based on the provided monthly diary entries, output ONLY JSON with these keys:
-            - highlights: Array of 0-3 objects, each with {emoji, date, title, summary} representing key moments.
-            - reflections: Array of 0-3 objects, each with {title, content} for deep insights.
-            - top_events: Array of 0-5 objects, each with {topic, count} representing common themes.
-            - monthly_patterns: A one-paragraph summary of advice and patterns.`
+            content: `You are a life data analyst. Based on the diary entries, output ONLY JSON with these keys:
+            - highlights: Array of {emoji, date, title, summary} moments.
+            - reflections: Array of {title, content} for insights.
+            - top_events: Array of {topic, count} for common themes.
+            - monthly_patterns: A one-paragraph summary.
+            IMPORTANT: Ensure no fields are null. Use empty strings or arrays if no data.`
           },
           { role: "user", content: `Analyze my month from ${startDateStr} to ${endDateStr}:\n${diaryContent}` }
         ],
@@ -69,22 +72,28 @@ serve(async (req) => {
     const aiResultRaw = await aiResponse.json();
     const reflection = JSON.parse(aiResultRaw.choices[0].message.content);
 
-// 5. 存入 monthly_insights 表 (确保表名和字段名完全匹配)
+    // --- 🛡️ 结果防御性处理 (解决 Flutter Null 报错的关键) ---
+    const safeTopEvents = (reflection.top_events || []).map((e: any) => ({
+      topic: String(e.topic ?? "其他"),
+      count: Number(e.count ?? 0)
+    }));
+
+    // 6. 存入 monthly_insights 表
     const { data: result, error: upsertError } = await supabase
-      .from('monthly_insights') // 明确使用你的新表
+      .from('monthly_insights')
       .upsert({
         user_id: user_id,
-        month_year: startDateStr, // 存入该月 1 号的日期
+        month_year: startDateStr,
         total_entries: entries.length,
-        avg_sentiment: emotionStats.avg_sentiment,
-        frequent_emotions: emotionStats.frequent_emotions, // 存入 JSONB
-        unique_emotion_count: emotionStats.unique_emotion_count,
-        highlights: reflection.highlights, // 存入 JSONB (包含日期、emoji、总结)
-        deep_reflections: reflection.reflections, // 存入 JSONB
-        top_events: reflection.top_events, // 存入 JSONB (主题 + 计数)
-        monthly_patterns: reflection.monthly_patterns, // 存入 Text
+        avg_sentiment: emotionStats.avg_sentiment, // 维持你原来的数值逻辑
+        frequent_emotions: emotionStats.frequent_emotions || [],
+        unique_emotion_count: emotionStats.unique_emotion_count || 0,
+        highlights: reflection.highlights || [],
+        deep_reflections: reflection.reflections || [],
+        top_events: safeTopEvents, // 使用处理过的安全数组
+        monthly_patterns: reflection.monthly_patterns || "",
         created_at: new Date().toISOString()
-      }, { onConflict: 'user_id, month_year' }) // 根据这两个字段判断是否覆盖
+      }, { onConflict: 'user_id, month_year' }) 
       .select()
       .single();
 

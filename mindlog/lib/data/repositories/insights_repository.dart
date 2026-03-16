@@ -31,8 +31,14 @@ class InsightsRepository {
   }
 
   Future<void> loadWeekly() async {
-    final data = await _weeklyRemote.fetchLatestLast7Days();
-    weeklyNotifier.value = data;
+    isLoading.value = true;
+    try {
+      // 调用新逻辑：有日记才生成 insight，没有今天的才调用 AI
+      final data = await _weeklyRemote.getOrGenerateWeeklyInsight();
+      weeklyNotifier.value = data;
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   Future<void> loadMonthly() async {

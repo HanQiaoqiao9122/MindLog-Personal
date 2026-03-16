@@ -260,7 +260,7 @@ class InsightsViewModel extends ChangeNotifier {
     if (snapshot == null) {
       _totalEntries = 0;
       _recentEntries = 0;
-      _weeklyEmotionPoints = _buildEmptyWeeklyEmotionPoints();
+      _weeklyEmotionPoints = const [];
       return;
     }
 
@@ -275,53 +275,32 @@ class InsightsViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<WeeklyEmotionPoint> _buildEmptyWeeklyEmotionPoints() {
-    final endDay = _dateOnly(DateTime.now().subtract(const Duration(days: 1)));
-    final startDay = _shiftDate(endDay, -6);
-
-    return List<WeeklyEmotionPoint>.generate(7, (i) {
-      final day = _shiftDate(startDay, i);
-      return WeeklyEmotionPoint(
-        date: day,
-        dayLabel: _dayLabel(day),
-        dateLabel: '${day.day}',
-        emoji: null,
-        level: null,
-      );
-    });
-  }
-
+  /// 按接口返回的 last7DaysEmotions 直接生成 WeeklyEmotionPoint
   List<WeeklyEmotionPoint> _buildWeeklyEmotionPointsFromSnapshot(
     InsightSnapshot snapshot,
   ) {
-    
     final points = snapshot.last7DaysEmotions;
 
-    
-    debugPrint("==================last 7 days emotion length: ${points.length}======================");
-    final endDay = _dateOnly(DateTime.now().subtract(const Duration(days: 1)));
-    final startDay = _shiftDate(endDay, -6);
+    debugPrint(
+      '================== last7DaysEmotions length: ${points.length} ==================',
+    );
 
-    final emotionByDay = <DateTime, EmotionPoint>{};
+    final result = <WeeklyEmotionPoint>[];
 
-    // for (final item in snapshot.last7DaysEmotions) {
-    //   final d = item.date;
-    //   if (d == null) continue;
-    //   emotionByDay[_dateOnly(d)] = item;
-    // }
+    for (final item in points) {
+      final date = item.date;
+      if (date == null) continue;
 
-    final List<WeeklyEmotionPoint> result = [];
+      final day = _dateOnly(date);
 
-    for (int i = 0; i < 7; i++) {
-      final day = _shiftDate(startDay, i);
-      final emotion = emotionByDay[day];
+      /// 优先取 moodCode，其次取 emoji
+      /// 因为你的接口目前主要是 date + emoji，所以这里基本会走 emoji
+      final rawValue = (item.moodCode?.trim().isNotEmpty == true)
+          ? item.moodCode!.trim()
+          : (item.emoji?.trim() ?? '');
 
-      final storedValue =
-          emotion?.moodCode?.trim().isNotEmpty == true
-              ? emotion!.moodCode!.trim()
-              : emotion?.emoji?.trim();
-
-      if (storedValue == null || storedValue.isEmpty) {
+      /// 没有情绪值时，也保留这个点，只是不显示情绪
+      if (rawValue.isEmpty) {
         result.add(
           WeeklyEmotionPoint(
             date: day,
@@ -334,7 +313,8 @@ class InsightsViewModel extends ChangeNotifier {
         continue;
       }
 
-      final mood = MoodX.fromStoredValue(storedValue);
+      /// 支持 HAPPY / happy / 😊 这几种形式
+      final mood = MoodX.fromStoredValue(rawValue);
 
       result.add(
         WeeklyEmotionPoint(
@@ -346,6 +326,9 @@ class InsightsViewModel extends ChangeNotifier {
         ),
       );
     }
+
+    /// 如果你希望 UI 一定按日期升序显示，建议排序一下
+    result.sort((a, b) => a.date.compareTo(b.date));
 
     return result;
   }

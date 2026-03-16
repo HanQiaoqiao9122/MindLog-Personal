@@ -41,7 +41,7 @@ class InsightSnapshot {
 
   // last_7_days
   final int? last7DaysCount;
-  final List<EmotionPoint> last7DaysEmotions;
+  final List<String> last7DaysEmotions;
 
   // shared AI blocks
   final String? overallMoodWord; // e.g. "Calmer"
@@ -76,12 +76,9 @@ class InsightSnapshot {
     return null;
   }
 
-  static List<EmotionPoint> _parseEmotions(dynamic v) {
+  static List<String> _parseEmotions(dynamic v) {
     if (v is! List) return const [];
-    return v
-        .whereType<Map>()
-        .map((e) => EmotionPoint.fromJson(Map<String, dynamic>.from(e)))
-        .toList();
+    return v.map((e) => e.toString()).toList();
   }
 
   static List<String> _parseStringList(dynamic v) {

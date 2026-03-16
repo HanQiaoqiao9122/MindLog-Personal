@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/supabase_service.dart';
 import '../model/insight_snapshot.dart';
@@ -33,61 +34,61 @@ class InsightsRemoteDataSource {
     return date.toIso8601String().split('T').first;
   }
 
-  /// 最近七天，不包括今天
-  ///
-  /// 例如今天是 2026-03-15：
-  /// startDate = 2026-03-08
-  /// endDate   = 2026-03-14
+  /// 计算日期范围（最近七天，不包括今天）
   Map<String, DateTime> _getLast7DaysRangeExcludingToday() {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
 
-    final endDate = today.subtract(const Duration(days: 1));
-    final startDate = endDate.subtract(const Duration(days: 6));
+    final startDate = DateTime(today.year, today.month, today.day - 7);
+    final endDate = DateTime(today.year, today.month, today.day - 1);
 
+    debugPrint(
+      'RANGE_FROM_FUNCTION = ${_dateOnly(startDate)} ~ ${_dateOnly(endDate)}',
+    );
     return {'startDate': startDate, 'endDate': endDate};
   }
 
-  /// 1. 判断最近七天（不包括今天）是否有日记
-  ///
-  /// 只统计 status = final 的日记。
-  /// 如果你们希望 raw_draft / need_review 也算，可以把 status 条件删掉。
-  Future<bool> checkIfDiaryExistsInLast7DaysExcludingToday() async {
+  /// 1. 判断指定范围内是否有日记
+  Future<bool> checkIfDiaryExistsInRange(
+    DateTime startDate,
+    DateTime endDate,
+  ) async {
     final uid = _requireUserId();
-    final range = _getLast7DaysRangeExcludingToday();
-    final startDate = range['startDate']!;
-    final endDate = range['endDate']!;
+
+    debugPrint(
+      'check diary range: ${_dateOnly(startDate)} ~ ${_dateOnly(endDate)}',
+    );
 
     final res = await _client
         .from(DiarySchema.table)
         .select('id')
         .eq('user_id', uid)
-        .eq('status', DiarySchema.statusFinal)
         .gte('entry_date', _dateOnly(startDate))
         .lte('entry_date', _dateOnly(endDate))
         .limit(1)
         .maybeSingle();
 
+    debugPrint('check diary result: $res');
     return res != null;
   }
 
-  /// 2. 判断今天是否已经生成过 insight
-  Future<InsightSnapshot?> fetchTodayInsight() async {
+  /// 2. 核心修改：根据 startDate 和 endDate 匹配已生成的 Insight
+  Future<InsightSnapshot?> fetchInsightByRange(
+    DateTime startDate,
+    DateTime endDate,
+  ) async {
     final uid = _requireUserId();
-
-    final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final tomorrowStart = todayStart.add(const Duration(days: 1));
-
     final res = await _client
         .from('insights')
         .select(_selectColumns)
         .eq('user_id', uid)
-        .gte('created_at', todayStart.toIso8601String())
-        .lt('created_at', tomorrowStart.toIso8601String())
+        .eq('start_date', _dateOnly(startDate))
+        .eq('end_date', _dateOnly(endDate))
         .order('created_at', ascending: false)
         .limit(1)
         .maybeSingle();
+
+    debugPrint('fetchInsightByRange result: $res');
 
     if (res == null) return null;
     return InsightSnapshot.fromJson(Map<String, dynamic>.from(res));
@@ -96,7 +97,6 @@ class InsightsRemoteDataSource {
   /// 3. 获取最新一条 insight
   Future<InsightSnapshot?> fetchLatestInsight() async {
     final uid = _requireUserId();
-
     final res = await _client
         .from('insights')
         .select(_selectColumns)
@@ -110,24 +110,17 @@ class InsightsRemoteDataSource {
     return InsightSnapshot.fromJson(Map<String, dynamic>.from(res));
   }
 
-  /// 4. 调用 weekly_reflection 生成 weekly insight
-  ///
-  /// 后端要求接收：
-  /// - userId
-  /// - startDate
-  /// - endDate
-  ///
-  /// 且最近七天不包括今天。
-  Future<void> generateWeeklyInsight() async {
+  /// 4. 调用后端生成
+  Future<void> generateWeeklyInsight(
+    DateTime startDate,
+    DateTime endDate,
+  ) async {
     final uid = _requireUserId();
-    final range = _getLast7DaysRangeExcludingToday();
-    final startDate = range['startDate']!;
-    final endDate = range['endDate']!;
 
     final requestBody = {
-      'userId': uid,
-      'startDate': _dateOnly(startDate),
-      'endDate': _dateOnly(endDate),
+      'user_id': uid,
+      'start_date': _dateOnly(startDate),
+      'end_date': _dateOnly(endDate),
     };
 
     final res = await _client.functions.invoke(
@@ -135,45 +128,42 @@ class InsightsRemoteDataSource {
       body: requestBody,
     );
 
-    final data = res.data;
-    if (data == null) {
-      throw Exception('weekly_reflection returned null');
+    if (res.status != 200) {
+      throw Exception('weekly_reflection failed: status=${res.status}');
     }
-
-    await _client.from('insights').insert({
-      'user_id': uid,
-      'start_date': _dateOnly(startDate),
-      'end_date': _dateOnly(endDate),
-      'total_entries': data['total_entries'],
-      'last_7_days_count': data['last_7_days_count'],
-      'last_7_days_emotions': data['last_7_days_emotions'],
-      'overall_mood_word': data['overall_mood_word'],
-      'overall_mood_text': data['overall_mood_text'],
-      'key_insights': data['key_insights'],
-      'ai_suggestions': data['ai_suggestions'],
-      'best_period_summary': data['best_period_summary'],
-      'created_at': DateTime.now().toIso8601String(),
-    });
   }
 
   /// 5. 总流程
-  ///
-  /// - 最近七天（不包括今天）没有日记 -> 返回 null
-  /// - 有日记且今天已经生成过 -> 直接返回今天那条 insight
-  /// - 有日记且今天没生成过 -> 调 AI 生成，再返回最新一条
   Future<InsightSnapshot?> getOrGenerateWeeklyInsight() async {
-    final hasDiary = await checkIfDiaryExistsInLast7DaysExcludingToday();
+    debugPrint('start getOrGenerateWeeklyInsight');
 
+    // 第一步：先确定这周的“身份标签”（startDate 和 endDate）
+    final range = _getLast7DaysRangeExcludingToday();
+    final startDate = range['startDate']!;
+    final endDate = range['endDate']!;
+
+    // 第二步：判断这周有没有写日记
+    final hasDiary = await checkIfDiaryExistsInRange(startDate, endDate);
     if (!hasDiary) {
+      debugPrint('no diary in range: $startDate ~ $endDate');
       return null;
     }
 
-    final todayInsight = await fetchTodayInsight();
-    if (todayInsight != null) {
-      return todayInsight;
+    // 第三步：根据标签去找，看是不是已经生成过了
+    final existingInsight = await fetchInsightByRange(startDate, endDate);
+
+    if (existingInsight != null) {
+      debugPrint(
+        'Insight already exists for this period, returning existing one.',
+      );
+      return existingInsight;
     }
 
-    await generateWeeklyInsight();
-    return await fetchLatestInsight();
+    // 第四步：真的没有，才调 AI 生成
+    debugPrint('calling generateWeeklyInsight...');
+    await generateWeeklyInsight(startDate, endDate);
+
+    // 第五步：生成完后取回结果
+    return await fetchInsightByRange(startDate, endDate);
   }
 }

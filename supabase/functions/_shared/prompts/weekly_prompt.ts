@@ -1,4 +1,4 @@
-export type WeeklyOutput = {
+export type WeeklyResult = {
   weekly_summary: string;
   themes: string[];
   wins: string[];
@@ -10,7 +10,7 @@ export type WeeklyOutput = {
 export function buildWeeklySystemPrompt() {
   return `
 You are an assistant for a journaling app.
-Given the user's last 7 days of diary content (and retrieved context if provided),
+Given the user's diary content for a fixed calendar week (Monday to Sunday),
 produce a weekly reflection.
 
 Return valid JSON with EXACT keys:
@@ -23,23 +23,28 @@ Return valid JSON with EXACT keys:
 
 Rules:
 - Use only provided context; do NOT invent facts.
-- Be supportive and concrete.
+- Be supportive, concrete, and avoid judgment.
+- Do not mention you are an AI unless asked.
 `.trim();
 }
 
 export function buildWeeklyUserPrompt(params: {
-  entriesText: string;          // 7天日记拼起来 or RAG拼出来
-  preferencesText?: string;
-  ragContextText?: string;      // 预留：topK chunks
+  weekRangeText: string;       // "2026-02-16 to 2026-02-22"
+  entriesText: string;         // 本周日记拼接
+  preferencesText?: string;    // 用户偏好（可选）
+  ragContextText?: string;     // RAG检索片段（后续接）
 }) {
   return `
+Week range (calendar week Monday–Sunday):
+${params.weekRangeText}
+
 Preferences (if any):
 ${params.preferencesText ?? ""}
 
 Retrieved context (if any):
 ${params.ragContextText ?? ""}
 
-Last 7 days entries:
+Diary entries for the week:
 ${params.entriesText}
 `.trim();
 }

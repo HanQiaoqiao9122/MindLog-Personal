@@ -51,11 +51,14 @@ serve(async (req) => {
       return json({ ok: true, skipped: true, reason: "No entries found for this range" });
     }
 
-    const diaryText = entries.map(e => {
-      const content = e.final_body || e.generated_body;
-      return `Date: ${e.entry_date}, Content: ${content}, Mood: ${e.emoji}`;
-    }).join("\n---\n");
 
+   // --- 2. 文本截断优化 (核心优化点) ---
+    // 修改点：为了防止 7 天日记累加导致 Token 爆炸，我们限制每篇日记参与分析的长度
+    // 英文日记每篇限制 2500 字符（约 417 词），7天总计约 1500~2000 Tokens，非常安全
+    const diaryText = entries.map(e => {
+      const content = (e.final_body || e.generated_body || "").substring(0, 2500);
+      return `Date: ${e.entry_date}, Mood: ${e.emoji}, Content: ${content}`;
+    }).join("\n---\n");
     // 3. AI 分析
     // --- 1. 生成对齐的日期序列 (确保包含 7 天) ---
   // --- 修改后的回填逻辑 ---
@@ -82,7 +85,9 @@ for (let i = 0; i < 7; i++) {
       method: "POST",
       headers: { "Authorization": `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "gpt-4o",
+        model: "gpt-4o-mini",
+        max_tokens: 1500,
+        temperature: 0.7,
         messages: [
           { role: "system", content: `You are a distinguished Senior Psychotherapist and Life Data Analyst. 
   Analyze the user's diary entries to provide deep, empathetic psychological insights.
@@ -105,6 +110,20 @@ for (let i = 0; i < 7; i++) {
         response_format: { type: "json_object" }
       }),
     });
+
+    // --- 新增：打印 API 状态信息 ---
+    console.log(`OpenAI API Status: ${aiResponse.status} ${aiResponse.statusText}`);
+
+    if (!aiResponse.ok) {
+      const errorJson = await aiResponse.json();
+      console.error("OpenAI Error Detail:", JSON.stringify(errorJson));
+      
+      // 如果状态码是 402 或 429，极大概率是没钱或超限额了
+      if (aiResponse.status === 402 || aiResponse.status === 429) {
+        throw new Error(`AI Quota Error: ${errorJson.error?.message || 'Check your OpenAI balance'}`);
+      }
+      throw new Error(`AI Service Error: ${aiResponse.status}`);
+    }
 
     const aiResult = await aiResponse.json();
     const reflection = JSON.parse(aiResult.choices[0].message.content);

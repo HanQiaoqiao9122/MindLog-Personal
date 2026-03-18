@@ -10,11 +10,17 @@ export async function fetchUserPreferences(userId: string) {
   return rows?.[0] ?? null;
 }
 
-export async function fetchRecentDiaries(params: { userId: string; days: number }) {
-  // 取近N天：简单做法，用 entry_date 排序取最近若干条
-  // 更严谨做法：用 entry_date >= today-days；等你们统一日期策略后再收紧
+export async function fetchDiariesInRange(params: {
+  userId: string;
+  startDate: string; // YYYY-MM-DD
+  endDate: string;   // YYYY-MM-DD
+}) {
   const rows = await supabaseRest<any[]>(
-    `diaries?user_id=eq.${params.userId}&select=id,entry_date,content,structured_data&order=entry_date.desc&limit=50`,
+    `diaries?user_id=eq.${params.userId}` +
+      `&entry_date=gte.${params.startDate}` +
+      `&entry_date=lte.${params.endDate}` +
+      `&select=id,entry_date,content,structured_data,status` +
+      `&order=entry_date.asc`,
     "GET",
     undefined,
     { useServiceRole: true },
@@ -22,18 +28,16 @@ export async function fetchRecentDiaries(params: { userId: string; days: number 
   return rows ?? [];
 }
 
-export async function upsertWeeklyInsight(params: {
+export async function insertWeeklyInsight(params: {
   userId: string;
   startDate: string;
   endDate: string;
   summary: string;
   data: any;
 }) {
-  // 你们 insights 没有唯一键约束信息，这里先做 “插入一条”
-  // 后面如果你们要 period+start_date+end_date 唯一，再改成 upsert
   const payload = {
     user_id: params.userId,
-    period: "7d",
+    period: "7d", // 你也可以改成 "week"
     start_date: params.startDate,
     end_date: params.endDate,
     summary: params.summary,

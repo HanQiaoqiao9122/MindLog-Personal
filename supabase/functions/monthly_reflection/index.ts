@@ -42,17 +42,22 @@ serve(async (req) => {
     const emotionStats = analyzeEmotions(entries);
 
     // 4. 准备 AI 上下文
+    // 30 天累计约 24,000 字符，对应约 4000-5000 Tokens。这是 GPT-4o-mini 处理月报的黄金区间。
     const diaryContent = entries.map(e => {
-      const body = e.final_body || e.generated_body || "无内容";
+      const body = (e.final_body || e.generated_body || "No content").substring(0, 1200);
       return `[${e.entry_date}] Emoji:${e.emoji}, Title:${e.title}, Content:${body}`;
-    }).join("\n---\n");
+    }).join("\n---\n").substring(0, 40000); // 最终二次兜底，物理锁死总输入长度
 
-    // 5. 调用 GPT-4o-mini 生成深度总结
+    // 5. 调用 GPT-5 生成深度总结
     const aiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { "Authorization": `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "gpt-4o-mini",
+        model: "gpt-4o-mini", 
+        // 修改点 ：限制输出长度，月报总结 5000 足够
+        max_tokens: 5000, 
+        // 修改点 ：设置温度
+        temperature: 0.7,
         messages: [
           {
             role: "system",

@@ -73,6 +73,7 @@ serve(async (req) => {
   if (!rawContent || typeof rawContent !== "string" || !rawContent.trim()) {
     return json({ ok: true, skipped: true, reason: "No content available" });
   }
+  const safeContent = rawContent.trim().substring(0, 3000); 
 
   const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
   if (!OPENAI_API_KEY) return json({ error: "AI service configuration missing" }, 500);
@@ -125,22 +126,36 @@ serve(async (req) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "gpt-4o",
+        model: "gpt-4o-mini", 
+        // 修改点 ：限制单次调用 Token 消耗
+        max_tokens: 1500,
+        temperature: 0.7,
         messages: [
           {
             role: "system",
             content: `You are a professional journaling assistant for MindLog. ${preferencePrompt} ${iterationPrompt} Output JSON with 'title', 'summary', 'key_moments', 'emotional_snapshot', and 'reflection'.`
           },
-          { role: "user", content: rawContent }
+          { role: "user", content: safeContent }
         ],
         response_format: { type: "json_object" }
       }),
     });
 
-    if (!aiResponse.ok) {
+
+//  --- 新增：关键 Log 打印 ---
+    console.log(`[AI Response Status] HTTP ${aiResponse.status} ${aiResponse.statusText}`);
+
+if (!aiResponse.ok) {
       const errorData = await aiResponse.json();
-      return json({ error: "AI provider error", detail: errorData }, 500);
+      console.error("[AI Error Detail]", JSON.stringify(errorData));
+      
+      let errorMsg = `AI provider error: ${aiResponse.status}`;
+      if (aiResponse.status === 404) errorMsg = "Model check failed.";
+      if (aiResponse.status === 429 || aiResponse.status === 402) errorMsg = "Quota Exceeded.";
+      
+      return json({ error: errorMsg, detail: errorData }, 500);
     }
+
 
     const aiResult = await aiResponse.json();
     const rawAiContent = aiResult?.choices?.[0]?.message?.content;
